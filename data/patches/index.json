@@ -1,7 +1,30 @@
 {
- "updatedAt": 1795833283688,
+ "updatedAt": 1795885798433,
  "source": "https://github.com/SteamDatabase/GameTracking-Deadlock",
  "builds": [
+  {
+   "build": 6883,
+   "sha": "1939bd493b0017abe00574df4681ef93eafa6433",
+   "time": 1795885797714,
+   "versionDate": "Nov 28 2026 08:23:41",
+   "size": "empty",
+   "weight": 0,
+   "headline": [
+    "Только техническое обновление"
+   ],
+   "newHeroes": [],
+   "counts": {
+    "added": 0,
+    "changed": 0,
+    "removed": 0,
+    "strings": 0,
+    "vdata": 0,
+    "code": 0,
+    "balance": 0
+   },
+   "file": "6883-m29223358.json",
+   "manifest": "4638006000929223358"
+  },
   {
    "build": 6882,
    "sha": "d03dfb51dbe72fb31b219ce984c7da9b6c36b41e",
@@ -784,34 +807,7 @@
     "id": 29,
     "media": true
    }
-  },
-  {
-   "build": 6833,
-   "sha": "f10f853eefcf0319899e0d01233e720e13d7b7f0",
-   "time": 1793398837217,
-   "versionDate": "Oct 30 2026 15:12:22",
-   "size": "hotfix",
-   "weight": 1,
-   "headline": [
-    "Параметры: 2 значения"
-   ],
-   "newHeroes": [],
-   "counts": {
-    "added": 0,
-    "changed": 2,
-    "removed": 0,
-    "strings": 0,
-    "vdata": 2,
-    "code": 0,
-    "balance": 0
-   },
-   "file": "6833-m19834534.json",
-   "manifest": "3184097847819834534",
-   "alert": {
-    "id": 27,
-    "media": false
-   }
   }
  ],
- "notifiedUpTo": 1795833274334
+ "notifiedUpTo": 1795885797714
 }
