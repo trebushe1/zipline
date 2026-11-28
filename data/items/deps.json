@@ -177,7 +177,7 @@
  "loc_ru": {
   "game/citadel/resource/localization/citadel_attributes/citadel_attributes_russian.txt": "fac96d63b7bd3cc944144882a55db94a5bea1eae",
   "game/citadel/resource/localization/citadel_gc_mod_names/citadel_gc_mod_names_russian.txt": "8a8fe1e4ec13bbea02252c3132d4d01df5958b31",
-  "game/citadel/resource/localization/citadel_mods/citadel_mods_russian.txt": "4d7e060f8d321c7b39f054052e2702905d4cc14c"
+  "game/citadel/resource/localization/citadel_mods/citadel_mods_russian.txt": "8ce0cd6a8ef14d0bc4ce52b3005c98c1564f75b2"
  },
  "version": 1
 }
