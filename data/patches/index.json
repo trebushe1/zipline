@@ -1,7 +1,36 @@
 {
- "updatedAt": 1795885798433,
+ "updatedAt": 1796004331527,
  "source": "https://github.com/SteamDatabase/GameTracking-Deadlock",
  "builds": [
+  {
+   "build": 6889,
+   "sha": "e449c25d6aeedfc9a0be519ddacc978d02b1b0d5",
+   "time": 1796004321733,
+   "versionDate": "Nov 29 2026 17:57:48",
+   "size": "update",
+   "weight": 337,
+   "headline": [
+    "Баланс: 91 изменение — Violet, Holliday, Abrams, Baba",
+    "Герои в разработке: Generic Person — 1 правка",
+    "Тексты игры: 5 строк"
+   ],
+   "newHeroes": [],
+   "counts": {
+    "added": 0,
+    "changed": 10,
+    "removed": 0,
+    "strings": 5,
+    "vdata": 209,
+    "code": 0,
+    "balance": 91
+   },
+   "file": "6889-m94312699.json",
+   "manifest": "4055554307294312699",
+   "alert": {
+    "id": 132,
+    "media": false
+   }
+  },
   {
    "build": 6883,
    "sha": "1939bd493b0017abe00574df4681ef93eafa6433",
@@ -779,35 +808,7 @@
     "id": 31,
     "media": false
    }
-  },
-  {
-   "build": 6835,
-   "sha": "7854d1a8e8875117d7638fa5e77f2bd92771411a",
-   "time": 1793418217112,
-   "versionDate": "Oct 30 2026 20:31:48",
-   "size": "update",
-   "weight": 53,
-   "headline": [
-    "Карта и окружение: новые модели: park railing 01b str 128a, park railing 01b str 32a, park railing 01b str 96a",
-    "Baba: переделаны модели: baba pigeon transform"
-   ],
-   "newHeroes": [],
-   "counts": {
-    "added": 3,
-    "changed": 10,
-    "removed": 0,
-    "strings": 0,
-    "vdata": 0,
-    "code": 0,
-    "balance": 0
-   },
-   "file": "6835-m14424653.json",
-   "manifest": "3592147562014424653",
-   "alert": {
-    "id": 29,
-    "media": true
-   }
   }
  ],
- "notifiedUpTo": 1795885797714
+ "notifiedUpTo": 1796004321733
 }
