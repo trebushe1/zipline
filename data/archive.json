@@ -1,7 +1,7 @@
 {
  "lastPoll": {
   "ok": true,
-  "at": 1796016113690,
+  "at": 1796052295509,
   "new": 1,
   "error": null
  },
@@ -80,6 +80,31 @@
   }
  ],
  "messages": [
+  {
+   "id": "1576982267497156739",
+   "author_id": "1229609738828906517",
+   "guild_id": "1231286446472691825",
+   "channel_id": "1231311070786752579",
+   "channel_name": "announcements",
+   "parent_channel_id": null,
+   "thread_name": null,
+   "time": 1796052271485,
+   "edited_time": null,
+   "text": "https://store.steampowered.com/news/app/1422450/view/680768104678034212",
+   "attachments": [],
+   "embeds": [
+    {
+     "title": "Deadlock -  Minor Update - 11-20-2026 - Steam News",
+     "description": "- Mid-Boss: Rejuvenator crystal drop time no longer depends on the net worth lead of the team that killed the Mid-Boss\n- Mid-Boss: Rejuvenator crystal drop time reduced from 7.5s to 6.5s\n- Unstable Rift: The trailing team no longer gains resists while near the rift",
+     "url": "https://store.steampowered.com/news/app/1422450/view/680768104678034212",
+     "image": "https://clan.akamai.steamstatic.com/images/45164767/568ff640318c8a81e2b5b4a22bf29e100ee144d9.png"
+    }
+   ],
+   "reply_to": null,
+   "url": "https://discord.com/channels/1231286446472691825/1231311070786752579/1576982267497156739",
+   "text_ru": null,
+   "embeds_ru": null
+  },
   {
    "id": "1576781276759990272",
    "author_id": "1229609738828906517",
