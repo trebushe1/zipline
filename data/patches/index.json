@@ -294,8 +294,7 @@
    "alert": {
     "id": 99,
     "media": true
-   },
-   "media": 1
+   }
   },
   {
    "build": 6865,
