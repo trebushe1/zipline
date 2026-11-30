@@ -1,7 +1,7 @@
 {
  "lastPoll": {
   "ok": true,
-  "at": 1796079398445,
+  "at": 1796079477949,
   "new": 1,
   "error": null
  },
@@ -80,6 +80,24 @@
   }
  ],
  "messages": [
+  {
+   "id": "1577096250451566795",
+   "author_id": "1229609738828906517",
+   "guild_id": "1231286446472691825",
+   "channel_id": "1231286447131328544",
+   "channel_name": "deadlock-chat",
+   "parent_channel_id": null,
+   "thread_name": null,
+   "time": 1796079447139,
+   "edited_time": null,
+   "text": "exploit was abused most on lucky shot",
+   "attachments": [],
+   "embeds": [],
+   "reply_to": "1577095865896673432",
+   "url": "https://discord.com/channels/1231286446472691825/1231286447131328544/1577096250451566795",
+   "text_ru": null,
+   "embeds_ru": null
+  },
   {
    "id": "1577095928182210722",
    "author_id": "1229609738828906517",
