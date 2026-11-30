@@ -1,7 +1,7 @@
 {
  "lastPoll": {
   "ok": true,
-  "at": 1795849399721,
+  "at": 1796004371581,
   "new": 1,
   "error": null
  },
@@ -80,6 +80,31 @@
   }
  ],
  "messages": [
+  {
+   "id": "1576781276759990272",
+   "author_id": "1229609738828906517",
+   "guild_id": "1231286446472691825",
+   "channel_id": "1231311070786752579",
+   "channel_name": "announcements",
+   "parent_channel_id": null,
+   "thread_name": null,
+   "time": 1796004351559,
+   "edited_time": null,
+   "text": "https://store.steampowered.com/news/app/1422450/view/680768104678033485",
+   "attachments": [],
+   "embeds": [
+    {
+     "title": "Deadlock -  Minor Update - 11-29-2026 - Steam News",
+     "description": "- Points required to unlock a hero for Ranked reduced from 35 to 30\n- Base gun damage increased by 4% (except for Haze, Holliday, Venator, Vindicta, Warden, Wraith, Vyper, Kelvin, Lady Geist, Abrams and Rat King)\n- Base health increased by 25\n- Extra respawn time for players richer than the enemy team's average net worth now ramps from 0% to 20%...",
+     "url": "https://store.steampowered.com/news/app/1422450/view/680768104678033485",
+     "image": "https://clan.akamai.steamstatic.com/images/45164767/568ff640318c8a81e2b5b4a22bf29e100ee144d9.png"
+    }
+   ],
+   "reply_to": null,
+   "url": "https://discord.com/channels/1231286446472691825/1231311070786752579/1576781276759990272",
+   "text_ru": null,
+   "embeds_ru": null
+  },
   {
    "id": "1576063655253119147",
    "author_id": "1229609738828906517",
