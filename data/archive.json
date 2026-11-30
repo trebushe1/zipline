@@ -1,7 +1,7 @@
 {
  "lastPoll": {
   "ok": true,
-  "at": 1796052295509,
+  "at": 1796052375687,
   "new": 1,
   "error": null
  },
@@ -80,6 +80,24 @@
   }
  ],
  "messages": [
+  {
+   "id": "1576982596993163355",
+   "author_id": "1229609738828906517",
+   "guild_id": "1231286446472691825",
+   "channel_id": "1231286447131328544",
+   "channel_name": "deadlock-chat",
+   "parent_channel_id": null,
+   "thread_name": null,
+   "time": 1796052350043,
+   "edited_time": null,
+   "text": "oops",
+   "attachments": [],
+   "embeds": [],
+   "reply_to": "1576982514948374609",
+   "url": "https://discord.com/channels/1231286446472691825/1231286447131328544/1576982596993163355",
+   "text_ru": null,
+   "embeds_ru": null
+  },
   {
    "id": "1576982267497156739",
    "author_id": "1229609738828906517",
