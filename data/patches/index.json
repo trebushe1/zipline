@@ -1,7 +1,34 @@
 {
- "updatedAt": 1796078851121,
+ "updatedAt": 1796161907616,
  "source": "https://github.com/SteamDatabase/GameTracking-Deadlock",
  "builds": [
+  {
+   "build": 6894,
+   "sha": "e54d275924b11987f7c56773c09dbec8aa24e2e6",
+   "time": 1796161899519,
+   "versionDate": "Dec 01 2026 13:06:35",
+   "size": "update",
+   "weight": 194,
+   "headline": [
+    "Баланс: 17 изменений — Paige, Paradox, Lady Geist, Haze"
+   ],
+   "newHeroes": [],
+   "counts": {
+    "added": 22,
+    "changed": 320,
+    "removed": 0,
+    "strings": 0,
+    "vdata": 179,
+    "code": 0,
+    "balance": 17
+   },
+   "file": "6894-m81310784.json",
+   "manifest": "9196044971781310784",
+   "alert": {
+    "id": 150,
+    "media": false
+   }
+  },
   {
    "build": 6891,
    "sha": "873168892d320ed2eef6951a9c2684929fbf45ff",
@@ -789,30 +816,7 @@
     "id": 46,
     "media": false
    }
-  },
-  {
-   "build": 6839,
-   "sha": "1a4c8bfef6d909e54bba145508e7582957353e56",
-   "time": 1793472621888,
-   "versionDate": "Oct 31 2026 11:19:12",
-   "size": "empty",
-   "weight": 0,
-   "headline": [
-    "Только техническое обновление"
-   ],
-   "newHeroes": [],
-   "counts": {
-    "added": 0,
-    "changed": 0,
-    "removed": 0,
-    "strings": 0,
-    "vdata": 0,
-    "code": 0,
-    "balance": 0
-   },
-   "file": "6839-m63423297.json",
-   "manifest": "7481470845663423297"
   }
  ],
- "notifiedUpTo": 1796078844501
+ "notifiedUpTo": 1796161899519
 }
