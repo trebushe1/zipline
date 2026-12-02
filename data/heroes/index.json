@@ -1,6 +1,6 @@
 {
- "build": 6891,
- "sha": "fa8be5c2272c70971b3838fe00b0bb5d9e99407e",
+ "build": 6894,
+ "sha": "8de0b7c31084164b89ad4b3fbdc533145e224abb",
  "tag": "heroes",
  "heroes": [
   {
@@ -34,9 +34,9 @@
      "icon": "citadel_ability_bull_leap.png"
     }
    ],
-   "hash": "b86cd3ae82ab",
-   "file": "atlas-b86cd3ae82ab.glb",
-   "anims": "atlas-b86cd3ae82ab.anim",
+   "hash": "b376a687ef39",
+   "file": "atlas-b376a687ef39.glb",
+   "anims": "atlas-b376a687ef39.anim",
    "bytes": 9671779,
    "animations": 18
   },
@@ -71,9 +71,9 @@
      "icon": "ability_fencer_ultimate.png"
     }
    ],
-   "hash": "ffc0c26cc4ac",
-   "file": "fencer-ffc0c26cc4ac.glb",
-   "anims": "fencer-ffc0c26cc4ac.anim",
+   "hash": "4301284289f3",
+   "file": "fencer-4301284289f3.glb",
+   "anims": "fencer-4301284289f3.anim",
    "bytes": 5422643,
    "animations": 17
   },
@@ -108,9 +108,9 @@
      "icon": "ability_baba_ultimate_2.png"
     }
    ],
-   "hash": "5994c51c5ccd",
-   "file": "baba-5994c51c5ccd.glb",
-   "anims": "baba-5994c51c5ccd.anim",
+   "hash": "8594eac4a672",
+   "file": "baba-8594eac4a672.glb",
+   "anims": "baba-8594eac4a672.anim",
    "bytes": 8733011,
    "animations": 15
   },
@@ -145,9 +145,9 @@
      "icon": "citadel_ability_bebop_laser_beam.png"
     }
    ],
-   "hash": "62a98bd3fb8e",
-   "file": "bebop-62a98bd3fb8e.glb",
-   "anims": "bebop-62a98bd3fb8e.anim",
+   "hash": "3b2c77ae9b6c",
+   "file": "bebop-3b2c77ae9b6c.glb",
+   "anims": "bebop-3b2c77ae9b6c.anim",
    "bytes": 10258173,
    "animations": 19
   },
@@ -182,9 +182,9 @@
      "icon": "ability_punkgoat_tether.png"
     }
    ],
-   "hash": "a33f213419e6",
-   "file": "punkgoat-a33f213419e6.glb",
-   "anims": "punkgoat-a33f213419e6.anim",
+   "hash": "633cf752fd6e",
+   "file": "punkgoat-633cf752fd6e.glb",
+   "anims": "punkgoat-633cf752fd6e.anim",
    "bytes": 7741797,
    "animations": 18
   },
@@ -219,9 +219,9 @@
      "icon": "ability_nano_shadow_pulse.png"
     }
    ],
-   "hash": "8cb97ebb329b",
-   "file": "nano-8cb97ebb329b.glb",
-   "anims": "nano-8cb97ebb329b.anim",
+   "hash": "1ecae3690354",
+   "file": "nano-1ecae3690354.glb",
+   "anims": "nano-1ecae3690354.anim",
    "bytes": 2587769,
    "animations": 18
   },
@@ -256,9 +256,9 @@
      "icon": "ability_unicorn_dazzlingorb.png"
     }
    ],
-   "hash": "bea5968496da",
-   "file": "unicorn-bea5968496da.glb",
-   "anims": "unicorn-bea5968496da.anim",
+   "hash": "d8f713296c1b",
+   "file": "unicorn-d8f713296c1b.glb",
+   "anims": "unicorn-d8f713296c1b.anim",
    "bytes": 10606805,
    "animations": 23
   },
@@ -293,9 +293,9 @@
      "icon": "ability_deadpack_ultimate.png"
     }
    ],
-   "hash": "32b64b678ecf",
-   "file": "deadpack-32b64b678ecf.glb",
-   "anims": "deadpack-32b64b678ecf.anim",
+   "hash": "8a3b69d902ef",
+   "file": "deadpack-8a3b69d902ef.glb",
+   "anims": "deadpack-8a3b69d902ef.anim",
    "bytes": 17586501,
    "animations": 11
   },
@@ -330,9 +330,9 @@
      "icon": "drifter_darkness.png"
     }
    ],
-   "hash": "727aa4ab6ec6",
-   "file": "drifter-727aa4ab6ec6.glb",
-   "anims": "drifter-727aa4ab6ec6.anim",
+   "hash": "bef42e0b6ce7",
+   "file": "drifter-bef42e0b6ce7.glb",
+   "anims": "drifter-bef42e0b6ce7.anim",
    "bytes": 4236916,
    "animations": 25
   },
@@ -367,9 +367,9 @@
      "icon": "citadel_ability_self_vacuum.png"
     }
    ],
-   "hash": "d88d035a215a",
-   "file": "dynamo-d88d035a215a.glb",
-   "anims": "dynamo-d88d035a215a.anim",
+   "hash": "d4c88abfdde5",
+   "file": "dynamo-d4c88abfdde5.glb",
+   "anims": "dynamo-d4c88abfdde5.anim",
    "bytes": 12230984,
    "animations": 18
   },
@@ -404,9 +404,9 @@
      "icon": "ability_necro_gravestone.png"
     }
    ],
-   "hash": "084118cf8b75",
-   "file": "necro-084118cf8b75.glb",
-   "anims": "necro-084118cf8b75.anim",
+   "hash": "b303d3d140da",
+   "file": "necro-b303d3d140da.glb",
+   "anims": "necro-b303d3d140da.anim",
    "bytes": 6493628,
    "animations": 20
   },
@@ -441,9 +441,9 @@
      "icon": "ability_guided_arrow.png"
     }
    ],
-   "hash": "be1a4ea1a98d",
-   "file": "orion-be1a4ea1a98d.glb",
-   "anims": "orion-be1a4ea1a98d.anim",
+   "hash": "d48e2476068a",
+   "file": "orion-d48e2476068a.glb",
+   "anims": "orion-d48e2476068a.anim",
    "bytes": 4165003,
    "animations": 15
   },
@@ -478,9 +478,9 @@
      "icon": "ability_bullet_flurry.png"
     }
    ],
-   "hash": "eb90048e4e4d",
-   "file": "haze-eb90048e4e4d.glb",
-   "anims": "haze-eb90048e4e4d.anim",
+   "hash": "139cf75abb6f",
+   "file": "haze-139cf75abb6f.glb",
+   "anims": "haze-139cf75abb6f.anim",
    "bytes": 1527983,
    "animations": 18
   },
@@ -515,9 +515,9 @@
      "icon": "ability_gravity_lasso.png"
     }
    ],
-   "hash": "6460c7ebccfc",
-   "file": "astro-6460c7ebccfc.glb",
-   "anims": "astro-6460c7ebccfc.anim",
+   "hash": "507b5c891804",
+   "file": "astro-507b5c891804.glb",
+   "anims": "astro-507b5c891804.anim",
    "bytes": 2265416,
    "animations": 19
   },
@@ -552,9 +552,9 @@
      "icon": "ability_fire_bomb.png"
     }
    ],
-   "hash": "94fd67a0f3b5",
-   "file": "inferno-94fd67a0f3b5.glb",
-   "anims": "inferno-94fd67a0f3b5.anim",
+   "hash": "51c60e62cdfc",
+   "file": "inferno-51c60e62cdfc.glb",
+   "anims": "inferno-51c60e62cdfc.anim",
    "bytes": 2641801,
    "animations": 16
   },
@@ -589,9 +589,9 @@
      "icon": "citadel_ability_tengu_airlift.png"
     }
    ],
-   "hash": "609a796238a0",
-   "file": "tengu-609a796238a0.glb",
-   "anims": "tengu-609a796238a0.anim",
+   "hash": "f15479197086",
+   "file": "tengu-f15479197086.glb",
+   "anims": "tengu-f15479197086.anim",
    "bytes": 5966762,
    "animations": 13
   },
@@ -626,9 +626,9 @@
      "icon": "ability_ice_dome.png"
     }
    ],
-   "hash": "c322bd5a47c3",
-   "file": "kelvin-c322bd5a47c3.glb",
-   "anims": "kelvin-c322bd5a47c3.anim",
+   "hash": "d445564c3b50",
+   "file": "kelvin-d445564c3b50.glb",
+   "anims": "kelvin-d445564c3b50.anim",
    "bytes": 7036367,
    "animations": 17
   },
@@ -663,9 +663,9 @@
      "icon": "ability_health_swap.png"
     }
    ],
-   "hash": "573c3d543646",
-   "file": "ghost-573c3d543646.glb",
-   "anims": "ghost-573c3d543646.anim",
+   "hash": "c35003a0b91c",
+   "file": "ghost-c35003a0b91c.glb",
+   "anims": "ghost-c35003a0b91c.anim",
    "bytes": 8831192,
    "animations": 18
   },
@@ -700,9 +700,9 @@
      "icon": "citadel_ability_lash_ultimate.png"
     }
    ],
-   "hash": "17640d82b3e1",
-   "file": "lash-17640d82b3e1.glb",
-   "anims": "lash-17640d82b3e1.anim",
+   "hash": "0fd760278f88",
+   "file": "lash-0fd760278f88.glb",
+   "anims": "lash-0fd760278f88.anim",
    "bytes": 4705418,
    "animations": 20
   },
@@ -737,9 +737,9 @@
      "icon": "citadel_ability_rocket_barrage.png"
     }
    ],
-   "hash": "bd7b2c8de7d4",
-   "file": "forge-bd7b2c8de7d4.glb",
-   "anims": "forge-bd7b2c8de7d4.anim",
+   "hash": "ca65bf1f8c48",
+   "file": "forge-ca65bf1f8c48.glb",
+   "anims": "forge-ca65bf1f8c48.anim",
    "bytes": 16892730,
    "animations": 15
   },
@@ -774,9 +774,9 @@
      "icon": "ability_vampirebat_batswarm.png"
     }
    ],
-   "hash": "beffcc33b2df",
-   "file": "vampirebat-beffcc33b2df.glb",
-   "anims": "vampirebat-beffcc33b2df.anim",
+   "hash": "41fbccbb4f2e",
+   "file": "vampirebat-41fbccbb4f2e.glb",
+   "anims": "vampirebat-41fbccbb4f2e.anim",
    "bytes": 4569812,
    "animations": 14
   },
@@ -811,9 +811,9 @@
      "icon": "mirage_teleport.png"
     }
    ],
-   "hash": "8d95766f7eda",
-   "file": "mirage-8d95766f7eda.glb",
-   "anims": "mirage-8d95766f7eda.anim",
+   "hash": "8b910ce43f64",
+   "file": "mirage-8b910ce43f64.glb",
+   "anims": "mirage-8b910ce43f64.anim",
    "bytes": 4496969,
    "animations": 19
   },
@@ -848,9 +848,9 @@
      "icon": "ability_ult_combo.png"
     }
    ],
-   "hash": "bbda443bfa60",
-   "file": "krill-bbda443bfa60.glb",
-   "anims": "krill-bbda443bfa60.anim",
+   "hash": "6cca1445c31d",
+   "file": "krill-6cca1445c31d.glb",
+   "anims": "krill-6cca1445c31d.anim",
    "bytes": 3556023,
    "animations": 14
   },
@@ -885,9 +885,9 @@
      "icon": "ability_nurse_fear.png"
     }
    ],
-   "hash": "faa1ebc982c9",
-   "file": "nurse-faa1ebc982c9.glb",
-   "anims": "nurse-faa1ebc982c9.anim",
+   "hash": "ba3485470a51",
+   "file": "nurse-ba3485470a51.glb",
+   "anims": "nurse-ba3485470a51.anim",
    "bytes": 11099176,
    "animations": 14
   },
@@ -922,9 +922,9 @@
      "icon": "ability_bookworm_knightcharge.png"
     }
    ],
-   "hash": "8011afd13723",
-   "file": "bookworm-8011afd13723.glb",
-   "anims": "bookworm-8011afd13723.anim",
+   "hash": "bc9983abf11a",
+   "file": "bookworm-bc9983abf11a.glb",
+   "anims": "bookworm-bc9983abf11a.anim",
    "bytes": 3205035,
    "animations": 16
   },
@@ -959,9 +959,9 @@
      "icon": "citadel_ability_chrono_swap.png"
     }
    ],
-   "hash": "e2a40a095aeb",
-   "file": "chrono-e2a40a095aeb.glb",
-   "anims": "chrono-e2a40a095aeb.anim",
+   "hash": "5db7d69dd322",
+   "file": "chrono-5db7d69dd322.glb",
+   "anims": "chrono-5db7d69dd322.anim",
    "bytes": 4482129,
    "animations": 15
   },
@@ -996,9 +996,9 @@
      "icon": "synth_affliction.png"
     }
    ],
-   "hash": "d0b202795fff",
-   "file": "synth-d0b202795fff.glb",
-   "anims": "synth-d0b202795fff.anim",
+   "hash": "d65cf9de7f47",
+   "file": "synth-d65cf9de7f47.glb",
+   "anims": "synth-d65cf9de7f47.anim",
    "bytes": 7005914,
    "animations": 21
   },
@@ -1033,9 +1033,9 @@
      "icon": "ability_ratking_standard_bearer.png"
     }
    ],
-   "hash": "545b1f84869a",
-   "file": "ratking-545b1f84869a.glb",
-   "anims": "ratking-545b1f84869a.anim",
+   "hash": "e323beaeeb94",
+   "file": "ratking-e323beaeeb94.glb",
+   "anims": "ratking-e323beaeeb94.anim",
    "bytes": 15958591,
    "animations": 17
   },
@@ -1070,9 +1070,9 @@
      "icon": "ability_familiar_ability01.png"
     }
    ],
-   "hash": "fc657ad43b7d",
-   "file": "familiar-fc657ad43b7d.glb",
-   "anims": "familiar-fc657ad43b7d.anim",
+   "hash": "235574fab7a0",
+   "file": "familiar-235574fab7a0.glb",
+   "anims": "familiar-235574fab7a0.anim",
    "bytes": 6409928,
    "animations": 12
   },
@@ -1107,9 +1107,9 @@
      "icon": "citadel_ability_storm_cloud.png"
     }
    ],
-   "hash": "e82574e1b67e",
-   "file": "gigawatt-e82574e1b67e.glb",
-   "anims": "gigawatt-e82574e1b67e.anim",
+   "hash": "516a18c4ab16",
+   "file": "gigawatt-516a18c4ab16.glb",
+   "anims": "gigawatt-516a18c4ab16.anim",
    "bytes": 2618392,
    "animations": 16
   },
@@ -1144,9 +1144,9 @@
      "icon": "citadel_ability_shiv_killing_blow.png"
     }
    ],
-   "hash": "2ae6dc016321",
-   "file": "shiv-2ae6dc016321.glb",
-   "anims": "shiv-2ae6dc016321.anim",
+   "hash": "ece6b154fbff",
+   "file": "shiv-ece6b154fbff.glb",
+   "anims": "shiv-ece6b154fbff.anim",
    "bytes": 8992883,
    "animations": 17
   },
@@ -1181,9 +1181,9 @@
      "icon": "ability_werewolf_transformation.png"
     }
    ],
-   "hash": "f69651a26afa",
-   "file": "werewolf-f69651a26afa.glb",
-   "anims": "werewolf-f69651a26afa.anim",
+   "hash": "9b2af94da1c5",
+   "file": "werewolf-9b2af94da1c5.glb",
+   "anims": "werewolf-9b2af94da1c5.anim",
    "bytes": 8880446,
    "animations": 16
   },
@@ -1218,9 +1218,9 @@
      "icon": "ability_magician_copyult.png"
     }
    ],
-   "hash": "0c9e00867d8a",
-   "file": "magician-0c9e00867d8a.glb",
-   "anims": "magician-0c9e00867d8a.anim",
+   "hash": "55d391de5aa6",
+   "file": "magician-55d391de5aa6.glb",
+   "anims": "magician-55d391de5aa6.anim",
    "bytes": 1358918,
    "animations": 14
   },
@@ -1255,9 +1255,9 @@
      "icon": "ability_chessmaster_queen.png"
     }
    ],
-   "hash": "1ab4b0e6ab11",
-   "file": "chessmaster-1ab4b0e6ab11.glb",
-   "anims": "chessmaster-1ab4b0e6ab11.anim",
+   "hash": "ac42b2878739",
+   "file": "chessmaster-ac42b2878739.glb",
+   "anims": "chessmaster-ac42b2878739.anim",
    "bytes": 6451847,
    "animations": 21
   },
@@ -1292,9 +1292,9 @@
      "icon": "ability_doorman_hotel.png"
     }
    ],
-   "hash": "fdc32d46f158",
-   "file": "doorman-fdc32d46f158.glb",
-   "anims": "doorman-fdc32d46f158.anim",
+   "hash": "8ee64ac21b39",
+   "file": "doorman-8ee64ac21b39.glb",
+   "anims": "doorman-8ee64ac21b39.anim",
    "bytes": 5260278,
    "animations": 18
   },
@@ -1329,9 +1329,9 @@
      "icon": "ability_priest_weaponswap.png"
     }
    ],
-   "hash": "6e5ae219b05d",
-   "file": "priest-6e5ae219b05d.glb",
-   "anims": "priest-6e5ae219b05d.anim",
+   "hash": "ac362f60f93a",
+   "file": "priest-ac362f60f93a.glb",
+   "anims": "priest-ac362f60f93a.anim",
    "bytes": 6935361,
    "animations": 40
   },
@@ -1366,9 +1366,9 @@
      "icon": "ability_frank_revive.png"
     }
    ],
-   "hash": "516d7fd716a9",
-   "file": "frank-516d7fd716a9.glb",
-   "anims": "frank-516d7fd716a9.anim",
+   "hash": "35aa9585b931",
+   "file": "frank-35aa9585b931.glb",
+   "anims": "frank-35aa9585b931.anim",
    "bytes": 6410319,
    "animations": 15
   },
@@ -1403,9 +1403,9 @@
      "icon": "citadel_ability_hornet_snipe.png"
     }
    ],
-   "hash": "b3632a004c51",
-   "file": "hornet-b3632a004c51.glb",
-   "anims": "hornet-b3632a004c51.anim",
+   "hash": "3a84af379d51",
+   "file": "hornet-3a84af379d51.glb",
+   "anims": "hornet-3a84af379d51.anim",
    "bytes": 3632934,
    "animations": 13
   },
@@ -1440,9 +1440,9 @@
      "icon": "ability_artist_bamboogrove.png"
     }
    ],
-   "hash": "ed88f709a4a6",
-   "file": "artist-ed88f709a4a6.glb",
-   "anims": "artist-ed88f709a4a6.anim",
+   "hash": "27333ce6da7d",
+   "file": "artist-27333ce6da7d.glb",
+   "anims": "artist-27333ce6da7d.anim",
    "bytes": 11675841,
    "animations": 20
   },
@@ -1477,9 +1477,9 @@
      "icon": "viscous_goo_bowling_ball.png"
     }
    ],
-   "hash": "3d2044a5c4a7",
-   "file": "viscous-3d2044a5c4a7.glb",
-   "anims": "viscous-3d2044a5c4a7.anim",
+   "hash": "7eb0ff69b783",
+   "file": "viscous-7eb0ff69b783.glb",
+   "anims": "viscous-7eb0ff69b783.anim",
    "bytes": 1502269,
    "animations": 17
   },
@@ -1514,9 +1514,9 @@
      "icon": "ability_viper_petrifybola.png"
     }
    ],
-   "hash": "ec1692e4cedb",
-   "file": "viper-ec1692e4cedb.glb",
-   "anims": "viper-ec1692e4cedb.anim",
+   "hash": "82bc23beac19",
+   "file": "viper-82bc23beac19.glb",
+   "anims": "viper-82bc23beac19.anim",
    "bytes": 2072531,
    "animations": 18
   },
@@ -1551,9 +1551,9 @@
      "icon": "ability_warden_riot_protocol.png"
     }
    ],
-   "hash": "87e806edede1",
-   "file": "warden-87e806edede1.glb",
-   "anims": "warden-87e806edede1.anim",
+   "hash": "cdc633e5d772",
+   "file": "warden-cdc633e5d772.glb",
+   "anims": "warden-cdc633e5d772.anim",
    "bytes": 2993967,
    "animations": 18
   },
@@ -1588,9 +1588,9 @@
      "icon": "citadel_ability_psychic_lift.png"
     }
    ],
-   "hash": "2b56b774e294",
-   "file": "wraith-2b56b774e294.glb",
-   "anims": "wraith-2b56b774e294.anim",
+   "hash": "6e18de2da9fa",
+   "file": "wraith-6e18de2da9fa.glb",
+   "anims": "wraith-6e18de2da9fa.anim",
    "bytes": 6706891,
    "animations": 18
   },
@@ -1625,9 +1625,9 @@
      "icon": "citadel_ability_infinity_slash.png"
     }
    ],
-   "hash": "b62249b80703",
-   "file": "yamato-b62249b80703.glb",
-   "anims": "yamato-b62249b80703.anim",
+   "hash": "d1235cb45e44",
+   "file": "yamato-d1235cb45e44.glb",
+   "anims": "yamato-d1235cb45e44.anim",
    "bytes": 6912907,
    "animations": 16
   }
