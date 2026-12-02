@@ -1,7 +1,30 @@
 {
- "updatedAt": 1796161907616,
+ "updatedAt": 1796231826527,
  "source": "https://github.com/SteamDatabase/GameTracking-Deadlock",
  "builds": [
+  {
+   "build": 6895,
+   "sha": "b4c445f3b367a0d389b1220a7db07537f37c6017",
+   "time": 1796231825767,
+   "versionDate": "Dec 01 2026 13:44:41",
+   "size": "empty",
+   "weight": 0,
+   "headline": [
+    "Только техническое обновление"
+   ],
+   "newHeroes": [],
+   "counts": {
+    "added": 0,
+    "changed": 0,
+    "removed": 0,
+    "strings": 0,
+    "vdata": 0,
+    "code": 0,
+    "balance": 0
+   },
+   "file": "6895-m85564412.json",
+   "manifest": "6329800727485564412"
+  },
   {
    "build": 6894,
    "sha": "e54d275924b11987f7c56773c09dbec8aa24e2e6",
@@ -789,34 +812,7 @@
     "id": 48,
     "media": false
    }
-  },
-  {
-   "build": 6841,
-   "sha": "df84f4f7d7ca24625d77a40035d840b761b6799b",
-   "time": 1793644744098,
-   "versionDate": "Nov 02 2026 10:32:26",
-   "size": "hotfix",
-   "weight": 8,
-   "headline": [
-    "Карта и окружение: текстуры: +1 текстура, удалено 1"
-   ],
-   "newHeroes": [],
-   "counts": {
-    "added": 1,
-    "changed": 3,
-    "removed": 1,
-    "strings": 0,
-    "vdata": 0,
-    "code": 0,
-    "balance": 0
-   },
-   "file": "6841-m36943005.json",
-   "manifest": "4458467332136943005",
-   "alert": {
-    "id": 46,
-    "media": false
-   }
   }
  ],
- "notifiedUpTo": 1796161899519
+ "notifiedUpTo": 1796231825767
 }
