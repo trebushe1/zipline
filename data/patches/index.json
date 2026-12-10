@@ -30,8 +30,9 @@
    "manifest": "4574348135246552370",
    "alert": {
     "id": 161,
-    "media": false
-   }
+    "media": true
+   },
+   "media": 52
   },
   {
    "build": 6899,
