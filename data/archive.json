@@ -1,7 +1,7 @@
 {
  "lastPoll": {
   "ok": true,
-  "at": 1796888245676,
+  "at": 1796934250889,
   "new": 1,
   "error": null
  },
@@ -80,6 +80,31 @@
   }
  ],
  "messages": [
+  {
+   "id": "1580681400682807398",
+   "author_id": "1229609738828906517",
+   "guild_id": "1231286446472691825",
+   "channel_id": "1231311070786752579",
+   "channel_name": "announcements",
+   "parent_channel_id": null,
+   "thread_name": null,
+   "time": 1796934213563,
+   "edited_time": null,
+   "text": "@everyone https://store.steampowered.com/news/app/1422450/view/708916870625886389",
+   "attachments": [],
+   "embeds": [
+    {
+     "title": "Deadlock - Holiday Greetings from NYC - Steam News",
+     "description": "Winter winds have breezed through Manhattan, bringing a fresh dusting of snow and decorations to the city streets. Head to the Financial District for a festive tree viewing and while you're there take a spin on the always-popular Fairfax Plaza ice skating rink. Between matches, cozy up to the fireplace in the Hideout to stay warm.",
+     "url": "https://store.steampowered.com/news/app/1422450/view/708916870625886389",
+     "image": "https://clan.fastly.steamstatic.com/images/45164767/71428e840b8f3dbbf9adcae8ee6b9a41226eb3b9.png"
+    }
+   ],
+   "reply_to": null,
+   "url": "https://discord.com/channels/1231286446472691825/1231311070786752579/1580681400682807398",
+   "text_ru": null,
+   "embeds_ru": null
+  },
   {
    "id": "1579968274307752109",
    "author_id": "728690796907331654",
