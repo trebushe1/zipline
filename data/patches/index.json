@@ -1,7 +1,38 @@
 {
- "updatedAt": 1796602801367,
+ "updatedAt": 1796934271912,
  "source": "https://github.com/SteamDatabase/GameTracking-Deadlock",
  "builds": [
+  {
+   "build": 6905,
+   "sha": "7d36b47789ea9acc57129bc7b71858267b29544f",
+   "time": 1796934264469,
+   "versionDate": "Dec 10 2026 12:16:28",
+   "size": "major",
+   "weight": 4796,
+   "headline": [
+    "Карта и окружение: новые модели: witch charm 01 christmas, witch charm 02 christmas, witch charm 03 christmas и ещё 61",
+    "Юниты и нейтралы: переделаны модели: male round",
+    "Эффекты: текстуры: +7 текстур, изменено 2 текстуры, удалено 1",
+    "Тексты игры: 50 строк",
+    "Параметры: 1051 значение"
+   ],
+   "newHeroes": [],
+   "counts": {
+    "added": 461,
+    "changed": 2827,
+    "removed": 66,
+    "strings": 50,
+    "vdata": 1051,
+    "code": 0,
+    "balance": 0
+   },
+   "file": "6905-m46552370.json",
+   "manifest": "4574348135246552370",
+   "alert": {
+    "id": 161,
+    "media": false
+   }
+  },
   {
    "build": 6899,
    "sha": "6da14747b315dd0000a63f17739e55388d69d6ff",
@@ -784,34 +815,7 @@
     "id": 54,
     "media": false
    }
-  },
-  {
-   "build": 6848,
-   "sha": "068578578508b5352b9a18a81102edc5dc877232",
-   "time": 1793765767785,
-   "versionDate": "Nov 03 2026 19:52:58",
-   "size": "hotfix",
-   "weight": 1,
-   "headline": [
-    "Параметры: 3 значения"
-   ],
-   "newHeroes": [],
-   "counts": {
-    "added": 0,
-    "changed": 2,
-    "removed": 0,
-    "strings": 0,
-    "vdata": 3,
-    "code": 0,
-    "balance": 0
-   },
-   "file": "6848-m24661415.json",
-   "manifest": "7023502151624661415",
-   "alert": {
-    "id": 52,
-    "media": false
-   }
   }
  ],
- "notifiedUpTo": 1796602800558
+ "notifiedUpTo": 1796934264469
 }
