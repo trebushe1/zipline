@@ -1,7 +1,30 @@
 {
- "updatedAt": 1796950984029,
+ "updatedAt": 1797024941945,
  "source": "https://github.com/SteamDatabase/GameTracking-Deadlock",
  "builds": [
+  {
+   "build": 6911,
+   "sha": "8ceeb7f34f2133a8d3ff73098df05446297e9861",
+   "time": 1797024941431,
+   "versionDate": "Dec 11 2026 13:26:19",
+   "size": "empty",
+   "weight": 0,
+   "headline": [
+    "Только техническое обновление"
+   ],
+   "newHeroes": [],
+   "counts": {
+    "added": 0,
+    "changed": 0,
+    "removed": 0,
+    "strings": 0,
+    "vdata": 0,
+    "code": 0,
+    "balance": 0
+   },
+   "file": "6911-m63977775.json",
+   "manifest": "8747552687363977775"
+  },
   {
    "build": 6909,
    "sha": "62a2240a58f67385533a6a0f8fd37e53e79011df",
@@ -790,35 +813,7 @@
     "id": 61,
     "media": true
    }
-  },
-  {
-   "build": 6851,
-   "sha": "6ebae8715d5a367cb4082934ee4dd7b24ed6be0c",
-   "time": 1793855027774,
-   "versionDate": "Nov 04 2026 19:33:34",
-   "size": "update",
-   "weight": 135,
-   "headline": [
-    "Баланс: 40 изменений — Baba, Deadman Danny, Apollo, Mo & Krill, предметы (1)",
-    "Тексты игры: 4 строки"
-   ],
-   "newHeroes": [],
-   "counts": {
-    "added": 0,
-    "changed": 2,
-    "removed": 0,
-    "strings": 4,
-    "vdata": 46,
-    "code": 0,
-    "balance": 40
-   },
-   "file": "6851-m85547492.json",
-   "manifest": "1124591651485547492",
-   "alert": {
-    "id": 57,
-    "media": false
-   }
   }
  ],
- "notifiedUpTo": 1796950978585
+ "notifiedUpTo": 1797024941431
 }
