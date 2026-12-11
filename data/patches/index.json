@@ -1,7 +1,30 @@
 {
- "updatedAt": 1797024941945,
+ "updatedAt": 1797032263890,
  "source": "https://github.com/SteamDatabase/GameTracking-Deadlock",
  "builds": [
+  {
+   "build": 6912,
+   "sha": "9fef7eb47b80229b1c069b8e6779f070a5be7625",
+   "time": 1797032263342,
+   "versionDate": "Dec 11 2026 15:30:39",
+   "size": "empty",
+   "weight": 0,
+   "headline": [
+    "Только техническое обновление"
+   ],
+   "newHeroes": [],
+   "counts": {
+    "added": 0,
+    "changed": 0,
+    "removed": 0,
+    "strings": 0,
+    "vdata": 0,
+    "code": 0,
+    "balance": 0
+   },
+   "file": "6912-m36768133.json",
+   "manifest": "8191908533236768133"
+  },
   {
    "build": 6911,
    "sha": "8ceeb7f34f2133a8d3ff73098df05446297e9861",
@@ -783,37 +806,7 @@
     "id": 67,
     "media": false
    }
-  },
-  {
-   "build": 6853,
-   "sha": "ed76e524acefbb905d98176111207816101d13e8",
-   "time": 1793908735515,
-   "versionDate": "Nov 05 2026 11:38:04",
-   "size": "update",
-   "weight": 149,
-   "headline": [
-    "Карта и окружение: новые модели: ranked plaque s0 ascendent, ranked plaque s0 bronze, ranked plaque s0 diamond и ещё 9",
-    "Интерфейс: текстуры: +6 текстур",
-    "Тексты игры: 20 строк",
-    "Параметры: 19 значений"
-   ],
-   "newHeroes": [],
-   "counts": {
-    "added": 23,
-    "changed": 16,
-    "removed": 0,
-    "strings": 20,
-    "vdata": 19,
-    "code": 0,
-    "balance": 0
-   },
-   "file": "6853-m01123826.json",
-   "manifest": "862331407601123826",
-   "alert": {
-    "id": 61,
-    "media": true
-   }
   }
  ],
- "notifiedUpTo": 1797024941431
+ "notifiedUpTo": 1797032263342
 }
