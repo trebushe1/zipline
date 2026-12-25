@@ -1,5 +1,5 @@
 {
- "updatedAt": 1798223873444,
+ "updatedAt": 1798225275714,
  "source": "https://github.com/SteamDatabase/GameTracking-Deadlock",
  "builds": [
   {
@@ -22,7 +22,8 @@
     "code": 2,
     "balance": 0
    },
-   "file": "6962-2959fb08.json"
+   "file": "6962-2959fb08.json",
+   "depotManifest": "6681546696027654235"
   },
   {
    "build": 6961,
