@@ -38,17 +38,20 @@ jobs:
           with tempfile.TemporaryDirectory() as tmp:
               work = Path(tmp)
               files = media.SteamFiles(sfd, work, [manifest])
-              files.get({asset}, {info})
-              files.fetch_with_dependencies({asset})
-              gi = (files.root(manifest).parent / 'gameinfo.gi').read_text()
-              root = media.game_root(files, manifest, gi, work)
-              blob = media.convert_model(vrf, root, asset, work / 'export')
-              if not blob or not blob.startswith(b'glTF'):
-                  sys.exit('GLB conversion failed')
-              Path('sinners_sacrifice.glb').write_bytes(blob)
+              import shutil, subprocess
+              paths = ['materials/models/particle/soul_orb_selfillum_png_adf32903.vtex_c', 'models/props_gameplay/sinners_sacrifice_vault/materials/lights_multimode_sequencer_emmisive_mask_psd_721acad7.vtex_c', 'models/props_gameplay/sinners_sacrifice_vault/materials/reel_color_psd_f9bd241e.vtex_c', 'models/props_gameplay/sinners_sacrifice_vault/materials/reel_emmisive_mask_psd_ed22d493.vtex_c', 'models/props_gameplay/sinners_sacrifice_vault/materials/sinners_sacrifice.vmat_c', 'models/props_gameplay/sinners_sacrifice_vault/materials/sinners_sacrifice_bulbs.vmat_c', 'models/props_gameplay/sinners_sacrifice_vault/materials/sinners_sacrifice_bulbs_vmat_g_tambientocclusion_9782fd5c.vtex_c', 'models/props_gameplay/sinners_sacrifice_vault/materials/sinners_sacrifice_bulbs_vmat_g_tcolor_43b46620.vtex_c', 'models/props_gameplay/sinners_sacrifice_vault/materials/sinners_sacrifice_bulbs_vmat_g_tglass_2b2ebb3f.vtex_c', 'models/props_gameplay/sinners_sacrifice_vault/materials/sinners_sacrifice_bulbs_vmat_g_tnormalroughness_37fd74e7.vtex_c', 'models/props_gameplay/sinners_sacrifice_vault/materials/sinners_sacrifice_color_tga_5e827b7a.vtex_c', 'models/props_gameplay/sinners_sacrifice_vault/materials/sinners_sacrifice_emmisive_mask_tga_1a77c7fe.vtex_c', 'models/props_gameplay/sinners_sacrifice_vault/materials/sinners_sacrifice_glass.vmat_c', 'models/props_gameplay/sinners_sacrifice_vault/materials/sinners_sacrifice_glass_rough_tga_735ab4ab.vtex_c', 'models/props_gameplay/sinners_sacrifice_vault/materials/sinners_sacrifice_glass_vmat_g_tambientocclusion_9782fd5c.vtex_c', 'models/props_gameplay/sinners_sacrifice_vault/materials/sinners_sacrifice_glass_vmat_g_tcolor_7d46cca1.vtex_c', 'models/props_gameplay/sinners_sacrifice_vault/materials/sinners_sacrifice_glass_vmat_g_tglass_2b2ebb3f.vtex_c', 'models/props_gameplay/sinners_sacrifice_vault/materials/sinners_sacrifice_normal_tga_a0d21fb.vtex_c', 'models/props_gameplay/sinners_sacrifice_vault/materials/sinners_sacrifice_wheel_a_scroll.vmat_c', 'models/props_gameplay/sinners_sacrifice_vault/materials/sinners_sacrifice_wheel_a_scroll_vmat_g_tnormalroughness_2984f4a9.vtex_c', 'models/props_gameplay/sinners_sacrifice_vault/materials/sinners_sacrifice_wheel_b_scroll.vmat_c', 'models/props_gameplay/sinners_sacrifice_vault/materials/sinners_sacrifice_wheel_b_scroll_vmat_g_tnormalroughness_2984f4a9.vtex_c', 'models/props_gameplay/sinners_sacrifice_vault/materials/sinners_sacrifice_wheel_c_scroll.vmat_c', 'models/props_gameplay/sinners_sacrifice_vault/materials/sinners_sacrifice_wheel_c_scroll_vmat_g_tnormalroughness_2984f4a9.vtex_c']
+              files.get(set(paths))
+              out = work / 'textures'
+              out.mkdir()
+              for path in paths:
+                  src=files.root(manifest)/path
+                  if src.exists():
+                      shutil.copy(src,out)
+                      subprocess.run([vrf,'-i',str(src),'-o',str(out/src.stem),'-d'],capture_output=True)
+              shutil.make_archive('textures','zip',out)
       - run: |
           echo 'MIIEAzCCAmugAwIBAgIUae412rgHJVeodOsHvyQX07xkKPgwDQYJKoZIhvcNAQELBQAwETEPMA0GA1UEAwwGZXhwb3J0MB4XDTI2MTIyNTExMzczM1oXDTI3MDEwMTExMzczM1owETEPMA0GA1UEAwwGZXhwb3J0MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAkzPswbyW2AQHuL3EAChACPh0iLUNpW+BV41ElBIpXBXmLKUjiQ+x+njXXMkbpa5QyPRul+NlGCmlWJz/cMbgRd7GY37gZdqYHCoIKlWEuLiRz8JddCh9AjD6od0LCb8uIa9HEkxAiMsq8ClOV2IVqsL1raMJ5b3LFAgs6IGYz4Zejh0eKpSdl3MiESFPZwpn3DoDQgGD9OzhaUkEKn38USvj73UVnGPniz0XXBLQcfnd0UAIrORWCeNNSLq+fWpb/HcVQG9dLTOf6/XRHnP0XbIcYTSs2PApJT0LguukDGEz8A8I4rHw/2UgNlzDtRuHK/2O+gENu36VJcBgVUPoIIbSQf7oUY5v/OaNNs0A0UgH2FHAYMG9m9U2Evq/XKxf5NO6qRzrBcSfIuG3ffFWPKKmMnBqtoGugZ/vgmk+2RhuixjIrM/bIIvlb4j7PO3xAqigyAbyZ1Ux0Ega6Ap0rlAkLLSVOXc3LZxHH4VdxUxrmRpP/Rip8jN4L8eWAEwxAgMBAAGjUzBRMB0GA1UdDgQWBBRCpJBlRMt6Ad+4rMgIKhm0/AEWAzAfBgNVHSMEGDAWgBRCpJBlRMt6Ad+4rMgIKhm0/AEWAzAPBgNVHRMBAf8EBTADAQH/MA0GCSqGSIb3DQEBCwUAA4IBgQAmxqUpKcDR3hHc+sOMJDmJyfYXnPdWVNfIl+WvhuzNADVu/bFEgZo41wEdWuqRjrf75GXhjt+SGs7gH17G0b/e/zoP6ahFdGr/O9jU1h0+PuJxJ1PraZamZqVb+3YQml55sp5p0QRbuyUD4OrR6ksVFX1OU+9pyZeklV3LhHbcJFdWWvX+J3Ty9bsXY2Afu6jJdxIWXCo9iwIAOJM3Ac4xBQhzdLhWstyQq4Ja0TWGUQnfAr4vIqKvyHEggjgDovzKAoMkyODNfC97vAZlY0lEvWZNz6VS53966LBORzgZZz2ASzqDIBhetKQuyCj38qjmEF7KF4QfVDDUZ+ww6toUx43O3FgGe2Bx8xRkJSMug6Plz5rt3ieHC/9cBUnpib5CMrCAwdHu+8IPJoD14g45QX/NLxhl74v3Lluu6Y6qsM2ScDI68brIcSQC1pfJzxsR7VXoQRg+wucC9tylKofSVds7kWn5LRD1WRa764ooaY9eoW0Otp4nY6ClNQLwPg8=' | base64 -d | openssl x509 -inform DER -out export.crt
-          openssl cms -encrypt -binary -aes256 -in sinners_sacrifice.glb -outform DER -out model.cms export.crt
+          openssl cms -encrypt -binary -aes256 -in textures.zip -outform DER -out model.cms export.crt
       - uses: actions/upload-artifact@v4
         with:
           name: sinners-sacrifice
