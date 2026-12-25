@@ -31,7 +31,7 @@ jobs:
       MEDIA_TOOLS_DIR: /tmp/zipline/tools
       STEAM_USERNAME: ${{ secrets.STEAM_USERNAME }}
       STEAM_PASSWORD: ${{ secrets.STEAM_PASSWORD }}
-      TELEGRAM_BOT_TOKEN: ${{ vars.ENABLE_TELEGRAM == 'true' && secrets.TELEGRAM_BOT_TOKEN || '' }}
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
       TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
     steps:
       - uses: actions/checkout@v4
@@ -50,6 +50,33 @@ jobs:
           key: steam-tools-v1
 
       - run: pip install -q pillow httpx google-auth requests
+
+      - name: Verify Telegram destination without posting
+        if: github.event_name == 'workflow_dispatch'
+        continue-on-error: true
+        shell: python
+        run: |
+          import httpx, os, sys
+          token = os.environ.get("TELEGRAM_BOT_TOKEN")
+          chat = os.environ.get("TELEGRAM_CHAT_ID")
+          if not token or not chat:
+              sys.exit("Missing Telegram settings")
+          try:
+              with httpx.Client(timeout=10) as client:
+                  def call(method, **params):
+                      response = client.post(f"https://api.telegram.org/bot{token}/{method}", json=params)
+                      if not response.is_success:
+                          sys.exit(f"{method} returned {response.status_code}")
+                      return response.json()["result"]
+                  bot = call("getMe")
+                  target = call("getChat", chat_id=chat)
+                  if target["type"] != "private":
+                      member = call("getChatMember", chat_id=chat, user_id=bot["id"])
+                      if member["status"] in ("left", "kicked") or (target["type"] == "channel" and not member.get("can_post_messages")):
+                          sys.exit("Bot cannot publish to this chat")
+                  print("Telegram bot and destination verified")
+          except Exception as exc:
+              sys.exit(type(exc).__name__)
 
       - name: Catch up on missed builds
         if: inputs.backfill

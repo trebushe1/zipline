@@ -434,6 +434,7 @@ function subscribePresence(url) {
     const { path, data } = JSON.parse(ev.data);
     if (path !== "/") return;
     state.presence = data;
+    if (staticData?.status) renderStatus(staticData.status);
     paintPresence();
   });
 }
@@ -471,6 +472,9 @@ function renderStatus(st) {
   el.className = "collector-status";
   if (!st.collector) {
     el.textContent = st.ingest ? "Сборщик: ожидаю данные через /api/ingest" : "Сборщик Discord не подключён";
+  } else if (st.collector === "live" && state.presence?.unavailable) {
+    el.classList.add("err");
+    el.textContent = "Discord временно недоступен. Показан архив сообщений.";
   } else if (st.collector === "live") {
     el.classList.add("ok");
     el.textContent = `Discord: отслеживание в реальном времени · данные обновлены ${ago(st.lastPoll?.at)}`;

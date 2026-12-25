@@ -154,7 +154,7 @@ async def main() -> None:
         for row in sorted(rows, key=lambda r: r["time"]):
             name = author_name(row["author_id"])
             log.info("NEW %s in #%s: %s", name, row.get("channel_name"), row["text"][:80])
-            if telegram.enabled():
+            if telegram.enabled() and now_ms() - row["time"] < 3600000:
                 await telegram.send(tg, telegram.format_message(row, name))
 
     attempted: set[str] = set()  # messages already sent to the translator in this run
@@ -210,6 +210,8 @@ async def main() -> None:
             return False
         if not token_dead:
             token_dead = True
+            if live_site.enabled:
+                await live_site.put(tg, "live/presence", dict(saved or {}, unavailable=True))
             log.error("Discord rejected the token: Discord polling stopped until a new token is set")
             if presence_task:
                 presence_task.cancel()

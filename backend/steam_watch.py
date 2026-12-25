@@ -103,6 +103,13 @@ async def run(client: httpx.AsyncClient, deadline: float) -> None:
         # Its own task, so the alert is not held back by a pipeline run in progress.
         nonlocal pending, urgent
         announced = last_announced()
+        # A fresh Actions runner has no local alert history. Check for missed
+        # files on startup without re-announcing an existing client version.
+        if os.environ.get("GITHUB_ACTIONS"):
+            current = await client_version(client)
+            if current and current > announced:
+                pending = True
+                announced = current
         while time.time() < deadline:
             version = await client_version(client)
             if version and announced and version > announced:
