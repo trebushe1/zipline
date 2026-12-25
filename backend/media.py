@@ -389,6 +389,7 @@ def main() -> int:
         sync_repo()
 
     tools = None
+    old_media = [entry.get("media") for entry in builds]
     used = made_now = 0
     stopped = False
     for i, entry in enumerate(builds):
@@ -427,6 +428,9 @@ def main() -> int:
         if summary.get("media"):
             entry["media"] = len(summary["media"])
 
+    if old_media != [entry.get("media") for entry in builds]:
+        import time
+        index["updatedAt"] = int(time.time() * 1000)
     index_path.write_text(json.dumps(index, ensure_ascii=False, indent=1) + "\n", "utf-8")
     return 1 if stopped else 0  # a failed run shows up in Actions (and GitHub emails the owner)
 

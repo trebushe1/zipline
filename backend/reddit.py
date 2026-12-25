@@ -74,7 +74,7 @@ PAGE_FIELDS = ("id", "title", "author", "created", "url", "domain", "kind", "thu
                "topic", "badges")
 
 ERRORS = {401: "ключ Reddit API не подошёл", 403: "Reddit не пускает с этого адреса (403)",
-          404: f"сабреддит r/{config.REDDIT_SUBREDDIT} не найден"}
+          404: "Лента Reddit временно недоступна (404)"}
 
 VIDEO_HOSTS = ("v.redd.it", "youtube.com", "youtu.be", "twitch.tv", "streamable.com", "medal.tv",
                "outplayed.tv", "kick.com")
@@ -393,7 +393,7 @@ class Feed:
         except (httpx.HTTPError, ET.ParseError, KeyError, ValueError) as exc:
             self.status = {"ok": False, "at": now_ms(), "error": f"{type(exc).__name__}: {exc}"[:200]}
             log.warning("reddit: %s", self.status["error"])
-        self.next_at = max(self.next_at, started + (60 if self.api else 30))
+        self.next_at = max(self.next_at, started + 60)
         now = now_ms()
         self.posts = {k: p for k, p in self.posts.items() if now - p["created"] < KEEP_HOURS * HOUR}
         score(self.posts, now, self.api, self.counting_since)
@@ -409,8 +409,9 @@ class Feed:
 
     async def _rss_turn(self) -> None:
         feed = RSS_TURNS[self.turn % len(RSS_TURNS)]
-        resp = await self._get(f"{WWW}/r/{config.REDDIT_SUBREDDIT}/{RSS_FEEDS[feed]}")
+        # A broken listing must not block all other feeds.
         self.turn += 1
+        resp = await self._get(f"{WWW}/r/{config.REDDIT_SUBREDDIT}/{RSS_FEEDS[feed]}")
         entries = ET.fromstring(resp.content).findall("a:entry", ATOM)
         now = now_ms()
         if feed == "comments":

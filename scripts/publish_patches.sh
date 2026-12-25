@@ -10,7 +10,8 @@ if [ -n "${GITHUB_ACTIONS:-}" ]; then
 fi
 git commit -q -m "data: ${1:-Deadlock build summaries}"
 for i in 1 2 3; do
-  git pull --rebase -q && git push -q && break
+  git pull --rebase -q || exit 1
+  git push -q && break
   if [ "$i" = 3 ]; then exit 1; fi
   sleep 5
 done

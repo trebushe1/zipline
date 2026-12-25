@@ -28,6 +28,9 @@ jobs:
       STEAM_PASSWORD: ${{ secrets.STEAM_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Queued runs must start from the latest published data.
+          ref: ${{ github.ref_name }}
 
       - uses: actions/setup-python@v5
         with:

@@ -1068,6 +1068,12 @@ async function openHero(key, push = true) {
   const hero = state.heroes.find((h) => h.key === key);
   if (!hero?.file) return;
   state.hero = hero;
+  for (const [id, file] of [["#download-glb", hero.file], ["#download-anims", hero.anims]]) {
+    const link = $(id);
+    link.hidden = !file;
+    if (file) link.href = "heroes/models/" + encodeURIComponent(file);
+    else link.removeAttribute("href");
+  }
   $("#viewer-name").textContent = hero.name;
   $("#viewer-meta").textContent = "";
   $("#viewer-icon").src = hero.icon ? `heroes/icons/${hero.icon}` : "";

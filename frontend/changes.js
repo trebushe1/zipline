@@ -520,6 +520,7 @@ async function selectBuild(file, push = true) {
   renderBuildList();
   $("#build").innerHTML = `<div class="panel"><div class="skeleton" style="margin:18px"></div></div>`;
   const deployed = await getJson(`patches/${file}`).catch(() => null);
+  if (state.file !== file) return;
   const live = state.live[file];
   const mediaCount = (b) => Object.keys(b?.media || {}).length;
   // Prefer the live copy while the deploy has not caught up with it (no file yet, or no media yet).
@@ -653,13 +654,15 @@ async function subscribeLive() {
     const { path, data } = JSON.parse(ev.data);
     if (path !== "/" || !data?.index || !data?.summary) return;
     const index = JSON.parse(data.index);
+    if (index.updatedAt < state.index.updatedAt) return;
     const summary = JSON.parse(data.summary);
     const isNew = !state.index.builds.some((b) => b.file === data.file);
     state.live[data.file] = summary;
-    if (index.updatedAt >= state.index.updatedAt) state.index = index;
+    state.index = index;
+    updateStatus();
     renderBuildList();
     if (state.file === data.file) {
-      if (Object.keys(summary.media || {}).length > Object.keys(state.build.media || {}).length) {
+      if (Object.keys(summary.media || {}).length > Object.keys(state.build?.media || {}).length) {
         state.build = { ...summary, mediaFromRelease: true };
         renderBuild();
       }
@@ -672,20 +675,50 @@ async function subscribeLive() {
   });
 }
 
+function updateStatus() {
+  $("#source-status").textContent = `Данные: файлы игры из Steam · обновлено ${shortDate.format(state.index.updatedAt)}`;
+  $("#source-status").classList.add("ok");
+}
+
+// Also refresh without Firebase, and switch release URLs to same-origin files after deployment.
+async function refreshPublished() {
+  if (document.hidden) return;
+  const index = await getJson("patches/index.json");
+  if (!index.builds?.length || index.updatedAt < state.index.updatedAt) return;
+  const newest = index.builds.find(b => b.size !== "empty");
+  const current = index.builds.find(b => b.file === state.file);
+  const isNew = newest && !state.index.builds.some(b => b.file === newest.file);
+  const needsMedia = current?.media && (state.build?.mediaFromRelease ||
+    current.media > Object.keys(state.build?.media || {}).length);
+  if (index.updatedAt === state.index.updatedAt && !needsMedia && !isNew) return;
+  state.index = index;
+  updateStatus();
+  renderBuildList();
+  if (isNew) {
+    const bar = $("#live-bar");
+    bar.textContent = `🛠 Вышел новый билд ${newest.build} — открыть`;
+    bar.dataset.file = newest.file;
+    bar.hidden = false;
+  }
+  if (needsMedia && !$("#media-dialog").open) await selectBuild(current.file, false);
+}
+
 async function init() {
   initTheme();
   wireEvents();
   state.index = await getJson("patches/index.json");
   const builds = state.index.builds;
-  $("#source-status").textContent = `Данные: файлы игры из Steam · обновлено ${shortDate.format(state.index.updatedAt)}`;
-  $("#source-status").classList.add("ok");
+  updateStatus();
   if (!builds.length) throw new Error("no builds");
   const wanted = new URLSearchParams(location.search).get("build");
-  // By default open the newest build with models to look at, else the newest that changed game files.
+
   const first = builds.find((b) => wanted && b.file === `${wanted}.json`)
-    || builds.find((b) => b.media) || builds.find((b) => b.size !== "empty") || builds[0];
+    || builds.find((b) => b.size !== "empty") || builds[0];
   await selectBuild(first.file, Boolean(wanted));
   subscribeLive().catch(console.error);
+  const refresh = () => refreshPublished().catch(console.warn);
+  setInterval(refresh, 60000);
+  document.addEventListener("visibilitychange", refresh);
 }
 
 init().catch(showError);
