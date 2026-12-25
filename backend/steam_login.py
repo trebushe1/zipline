@@ -71,6 +71,12 @@ async def verify(client, query):
         return state, match[1]
 
 
+async def remove(site, client, path):
+    response = await client.delete(f"{config.FIREBASE_DB_URL}/steamLogin/{path}.json",
+                                   headers={"Authorization": f"Bearer {await site._token()}"})
+    response.raise_for_status()
+
+
 async def run(site):
     async with httpx.AsyncClient() as client:
         try:
@@ -78,15 +84,18 @@ async def run(site):
         except Exception as exc:
             log.error("Steam login setup failed: %s", exc)
             return
-        sweep = 0
+        sweep = health = 0
         while True:
             try:
                 now = int(time.time()*1000)
+                if now >= health:
+                    await site.put(client, "steamLogin/verified/status", {"expires": now+180000})
+                    health = now + 60000
                 if now >= sweep:
                     verified = await site.get(client, "steamLogin/verified") or {}
                     for key, row in verified.items():
                         if row["expires"] < now:
-                            await site.put(client, "steamLogin/verified/" + key, None)
+                            await remove(site, client, "verified/" + key)
                     sweep = now + 3600000
                 inbox = await site.get(client, "steamLogin/inbox") or {}
                 entries = enumerate(inbox) if isinstance(inbox, list) else inbox.items()
@@ -103,7 +112,7 @@ async def run(site):
                     except (KeyError, ValueError, httpx.HTTPError):
                         log.warning("Invalid Steam assertion or verification unavailable")
                     finally:
-                        await site.put(client, f"steamLogin/inbox/{key}", None)
+                        await remove(site, client, f"inbox/{key}")
             except Exception:
                 log.exception("Steam login polling failed")
             await asyncio.sleep(4)
