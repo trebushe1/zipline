@@ -2,8 +2,6 @@ const $ = (sel) => document.querySelector(sel);
 const SOURCE = "https://github.com/SteamDatabase/GameTracking-Deadlock";
 const STRINGS_STEP = 60;
 const TILES_STEP = 48;
-const MODEL_VIEWER = "https://cdn.jsdelivr.net/npm/@google/model-viewer@3.5.0/dist/model-viewer.min.js";
-
 const RELEASES = "https://github.com/trebushe1/zipline/releases/download";
 
 // live: summaries pushed through Firebase (backend/patches_live.py), newer than this deploy.
@@ -275,26 +273,17 @@ function mediaTile(path, m) {
   </button>`;
 }
 
-let viewerLoaded;
-function loadModelViewer() {
-  viewerLoaded ||= new Promise((resolve, reject) => {
-    const s = document.createElement("script");
-    s.type = "module";
-    s.src = MODEL_VIEWER;
-    s.onload = resolve;
-    s.onerror = reject;
-    document.head.append(s);
-  });
-  return viewerLoaded;
-}
-
 function openMedia(path) {
   const m = state.build.media[path];
   const sides = [["before", m.status === "r" ? "Было (удалено)" : "До"], ["after", m.status === "a" ? "Новое" : "После"]].filter(([k]) => m[k]);
   const pane = ([key, title]) => `<figure class="cmp-pane">
-    <figcaption>${title}</figcaption>
+    <figcaption>${title}
+      ${m.kind === "model" ? `<button class="link-btn" data-glass hidden>Убрать стекло</button>
+      <button class="btn" type="button" data-png="${key}" disabled>Скачать PNG</button>` : ""}
+    </figcaption>
     ${m.kind === "model"
-      ? `<model-viewer src="${mediaUrl(m[key])}" camera-controls auto-rotate shadow-intensity="1" exposure="1.1" interaction-prompt="none"></model-viewer>`
+      ? `<div class="cmp-stage"><canvas data-src="${escapeHtml(mediaUrl(m[key]))}" aria-label="${title}"></canvas>
+          <span role="status">Загрузка модели…</span></div>`
       : `<img src="${mediaUrl(m[key])}" alt="${title}">`}
   </figure>`;
   const dlg = $("#media-dialog");
@@ -309,32 +298,18 @@ function openMedia(path) {
       <ul>${(m.inner || []).map((n) => `<li>${escapeHtml(n)}</li>`).join("")}</ul>
     </div>` : ""}
     <div class="cmp-panes cmp-${sides.length}">${sides.map(pane).join("")}</div>
-    ${m.kind === "model" ? `<p class="more-note">Мышь — вращать, колесо — приблизить. Материалы упрощены: без шейдеров игры.</p>` : ""}
+    ${m.kind === "model" ? `<p class="more-note">Перетащите модель для поворота. Колесо меняет масштаб. PNG сохранит текущий ракурс на прозрачном фоне.</p>` : ""}
   </div>`;
   dlg.showModal();
   if (m.kind === "model") {
-    for (const v of dlg.querySelectorAll("model-viewer")) {
-      v.addEventListener("error", () => v.replaceWith(Object.assign(document.createElement("p"), {
-        className: "empty pad", textContent: "3D-модель появится через минуту, когда обновится сайт. Пока можно посмотреть текстуры.",
-      })), { once: true });
-    }
-    loadModelViewer().then(() => syncCameras(dlg)).catch(() => toast("Не удалось загрузить 3D-просмотрщик"));
-  }
-}
-
-// Turning one model turns the other, so both stay comparable.
-function syncCameras(root) {
-  const views = [...root.querySelectorAll("model-viewer")];
-  for (const v of views) {
-    v.addEventListener("camera-change", (e) => {
-      if (e.detail.source !== "user-interaction") return;
-      for (const other of views) {
-        if (other === v) continue;
-        other.autoRotate = false;
-        other.cameraOrbit = v.getCameraOrbit().toString();
-        other.fieldOfView = v.getFieldOfView() + "deg";
+    const stage = dlg.querySelector("canvas");
+    import("./patch-viewer.js").then(({ mount }) => {
+      if (stage.isConnected && dlg.open) mount(dlg, path.split("/").pop().split(".")[0], toast);
+    }).catch(err => {
+      console.error(err);
+      if (stage.isConnected) for (const el of dlg.querySelectorAll("[role=status]")) {
+        el.textContent = "Не удалось открыть просмотрщик. Проверьте поддержку WebGL.";
       }
-      v.autoRotate = false;
     });
   }
 }
