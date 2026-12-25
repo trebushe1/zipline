@@ -5,6 +5,11 @@ name: Patch tracker
 # within seconds of a Steam app change; the schedule is only a fallback.
 on:
   workflow_dispatch:
+    inputs:
+      backfill:
+        description: Refresh recent history before checking Steam
+        type: boolean
+        default: false
   schedule:
     - cron: "*/20 * * * *"
 
@@ -26,7 +31,7 @@ jobs:
       MEDIA_TOOLS_DIR: /tmp/zipline/tools
       STEAM_USERNAME: ${{ secrets.STEAM_USERNAME }}
       STEAM_PASSWORD: ${{ secrets.STEAM_PASSWORD }}
-      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_BOT_TOKEN: ${{ vars.ENABLE_TELEGRAM == 'true' && secrets.TELEGRAM_BOT_TOKEN || '' }}
       TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
     steps:
       - uses: actions/checkout@v4
@@ -41,7 +46,11 @@ jobs:
           path: /tmp/zipline/tools
           key: steam-tools-v1
 
-      - run: pip install -q pillow httpx
+      - run: pip install -q pillow httpx google-auth requests
+
+      - name: Catch up on missed builds
+        if: inputs.backfill
+        run: python -m backend.patches
 
       - name: New build from Steam
         id: tracker
@@ -53,9 +62,16 @@ jobs:
 
       - name: Publish the summary
         run: scripts/publish_patches.sh "new Deadlock build summaries"
+      - name: Update open changes pages
+        continue-on-error: true
+        run: python -m backend.patches_live
+        env:
+          FIREBASE_DB_URL: ${{ vars.FIREBASE_DB_URL }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
 
       - name: Builds from SteamDB's tracking repo
         id: steamdb
+        if: ${{ !inputs.backfill }}
         continue-on-error: true
         run: python -m backend.patches
 
@@ -69,6 +85,12 @@ jobs:
 
       - name: Publish models and textures
         run: scripts/publish_patches.sh "Deadlock build media"
+      - name: Update open changes pages
+        continue-on-error: true
+        run: python -m backend.patches_live
+        env:
+          FIREBASE_DB_URL: ${{ vars.FIREBASE_DB_URL }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
 
       # Failed steps above let the rest finish; the run is still marked failed so GitHub emails about it.
       - name: Report failures

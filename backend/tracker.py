@@ -94,12 +94,15 @@ def commit_tree(repo: Path, tree: Path, message: str) -> str:
 
 def previous_manifest(index: dict) -> str | None:
     """The newest build we know: our own last one, else SteamDB's latest commit."""
-    own = [b for b in index.get("builds", []) if b.get("manifest")]
-    if own:
-        return max(own, key=lambda b: b["time"])["manifest"]
+    newest = max(index.get("builds", []), key=lambda b: b["time"], default={})
+    if newest.get("manifest"):
+        return newest["manifest"]
     if not (patches.REPO / ".git").exists():
         patches.sync_repo()
-    return media.manifest_id("HEAD")
+    manifest = media.manifest_id(newest.get("sha", "HEAD"))
+    if not manifest:
+        raise RuntimeError("Missing previous Steam manifest; refresh patch history first")
+    return manifest
 
 
 def main() -> int:
