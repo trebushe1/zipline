@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>zipline — профиль Deadlock</title>
+  <meta name="referrer" content="no-referrer">
+  <link rel="stylesheet" href="profile.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Anonymous+Pro:ital,wght@0,400;0,700;1,400;1,700&display=swap" rel="stylesheet">
+  <link rel="icon" href="assets/icon.png" type="image/png">
+  <meta name="theme-color" content="#ebebe9">
+  <link rel="stylesheet" href="styles.css">
+  <script>
+    // Pick the theme before first paint: saved choice, else the system setting.
+    (() => {
+      let t;
+      try { t = localStorage.getItem("theme"); } catch {}
+      document.documentElement.dataset.theme = t || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    })();
+  </script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="wrap masthead-inner">
+      <a class="brand" href="./" aria-label="zipline — на главную">
+        <img class="brand-logo day" src="assets/logo.png" alt="Zipline" width="560" height="263">
+        <img class="brand-logo night" src="assets/logo-white.png" alt="Zipline" width="420" height="151">
+        <span class="brand-tag">Deadlock<br>новости и разведка</span>
+      </a>
+      <div class="masthead-end">
+        <nav class="nav" aria-label="Разделы">
+          <a class="nav-link" href="./">Разработчики</a>
+          <a class="nav-link" href="changes.html">Изменения</a>
+          <a class="nav-link" href="heroes.html">Герои</a>
+          <a class="nav-link" href="tierlist.html">Тир-лист</a>
+          <a class="nav-link" href="items.html">Предметы</a>
+          <a class="nav-link" href="reddit.html">Reddit</a>
+          <a class="nav-link" href="meta.html">Мета</a>
+          <a class="nav-link active" href="profile.html" aria-current="page">Профиль</a>
+        </nav>
+        <button class="theme-toggle" id="theme-toggle" type="button" role="switch" aria-checked="false" aria-label="Ночная тема">
+          <span class="t-day"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="currentColor" stroke-width="2"/></svg>День</span>
+          <span class="t-night"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="currentColor"/></svg>Ночь</span>
+        </button>
+      </div>
+    </div>
+    <div class="cable" aria-hidden="true"><span class="cable-rider"></span></div>
+  </header>
+<main class="wrap" id="player">
+  <section class="panel identity">
+    <img id="avatar" alt="" hidden>
+    <div><small id="tagline">DEADLOCK / ПРОФИЛЬ ИГРОКА</small>
+    <h1 id="nickname">Мои матчи</h1>
+    <div id="account">История игр, любимые герои и процент побед</div></div>
+    <div class="actions">
+      <button class="btn" id="signin">Войти через Steam</button>
+      <button class="btn" id="logout" hidden>Выйти</button>
+    </div>
+  </section>
+  <div id="notice" role="status"></div>
+  <form id="lookup">
+    <label for="sid">Открыть публичную статистику</label>
+    <input required id="sid" maxlength="96" placeholder="SteamID64, ссылка /profiles/ или ID игрока">
+    <button class="btn">Посмотреть</button>
+  </form>
+  <div id="stats" hidden>
+    <div id="modes" aria-label="Режим игры"></div>
+    <section id="metrics" class="panel"></section>
+    <section class="history-grid">
+      <div><h2>История матчей</h2><div id="games"></div>
+      <button class="btn" id="more">Показать ещё</button></div>
+      <aside><h2>Частые герои</h2><div id="picks"></div></aside>
+    </section>
+    <p>Источник — Deadlock API. Учитываются доступные матчи. Если личный результат не указан, учитывается победа команды. Рейтинговые игры выделены по отметкам API.</p>
+  </div>
+</main>
+<script type="module" src="profile.js"></script>
+</body></html>

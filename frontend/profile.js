@@ -1,0 +1,190 @@
+// Same switch as on the other pages; the inline script in <head> already set data-theme.
+function applyTheme(theme, animate) {
+  const root = document.documentElement;
+  if (animate) {
+    root.classList.add("theme-anim");
+    setTimeout(() => root.classList.remove("theme-anim"), 350);
+  }
+  root.dataset.theme = theme;
+  $("theme-toggle").setAttribute("aria-checked", theme === "dark");
+  document.querySelector('meta[name="theme-color"]').content = theme === "dark" ? "#0c0d0c" : "#ebebe9";
+}
+
+function initTheme() {
+  applyTheme(document.documentElement.dataset.theme || "light", false);
+  $("theme-toggle").addEventListener("click", () => {
+    const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+    try { localStorage.setItem("theme", next); } catch {}
+    applyTheme(next, true);
+  });
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", (e) => {
+    let saved = null;
+    try { saved = localStorage.getItem("theme"); } catch {}
+    if (!saved) applyTheme(e.matches ? "dark" : "light", true);
+  });
+}
+const $ = id => document.getElementById(id);
+initTheme();
+const base = 76561197960265728n;
+const api = 'https://api.deadlock-api.com/v1/players/';
+const endpoint = 'https://steamcommunity.com/openid/login';
+const ns = 'http://specs.openid.net/auth/2.0';
+const url = new URL(location.href);
+const page = url.origin + url.pathname;
+const saved = 'zipline.steam';
+const pending = 'zipline.pending';
+const message = text => $('notice').textContent = text;
+const random = () => Array.from(crypto.getRandomValues(new Uint8Array(32)), b=>b.toString(16).padStart(2,'0')).join('');
+const wait = ms => new Promise(resolve=>setTimeout(resolve,ms));
+async function get(path) {
+  const r = await fetch(path,{cache:'no-store',signal:AbortSignal.timeout(16000)});
+  if (!r.ok) throw Error(String(r.status));
+  return r.json();
+}
+async function database(){
+  const cfg = await get('patches/realtime.json');
+  if (!cfg.realtimeUrl) throw Error('offline');
+  return cfg.realtimeUrl+'/steamLogin/';
+}
+$('signin').onclick = async () => {
+  try {
+    const db = await database();
+    if (!(await get(db+'verified/status.json'))?.expires) throw Error();
+    const state = random();
+    sessionStorage.setItem(pending,state);
+    const select = ns+'/identifier_select';
+    location.assign(endpoint+'?'+new URLSearchParams({
+      'openid.ns':ns,'openid.mode':'checkid_setup','openid.identity':select,'openid.claimed_id':select,
+      'openid.realm':new URL('./',page).href,'openid.return_to':page+'?state='+state
+    }));
+  } catch { message('Проверка Steam временно недоступна. Можно открыть профиль по ID.'); }
+};
+$('logout').onclick = () => {
+  localStorage.removeItem(saved);
+  sessionStorage.removeItem(pending);
+  location.replace(page);
+};
+async function login() {
+  const params = url.searchParams;
+  const callback = params.has('state') || params.has('openid.mode');
+  if (callback) history.replaceState(null,'',page);
+  const state = callback ? params.get('state') : localStorage.getItem(saved);
+  if (!callback && !state) return;
+  if (!/^[a-f0-9]{64}$/.test(state) || (callback && (state !== sessionStorage.getItem(pending) ||
+      params.get('openid.mode') !== 'id_res'))) return message('Вход отменён или устарел. Попробуйте снова.');
+  message('Проверяем вход через Steam…');
+  const db = await database();
+  if (callback) {
+    sessionStorage.removeItem(pending);
+    let queued = false;
+    const start = parseInt(random()[0],16);
+    for(let i=0;i<4;i++){
+      const slot = ((start+i)%16).toString(16);
+      const r = await fetch(db+'inbox/'+slot+'.json',{method:'PUT',body:JSON.stringify('state='+state+'&'+new URLSearchParams([...params].filter(([key])=>key.startsWith('openid.')))),signal:AbortSignal.timeout(9000)});
+      if(r.ok){queued=true;break;}
+    }
+    if(!queued) throw Error();
+  }
+  for(let i=0;i<(callback?20:1);i++){
+    if(callback) await wait(1200);
+    const row = await get(db+'verified/'+state+'.json').catch(err=>{
+      if(err.message==='401'||err.message==='403') return null;
+      throw err;
+    });
+    if(row?.expires>Date.now() && /^765[0-9]{14}$/.test(row.steam)){
+      localStorage.setItem(saved,state);
+      $('logout').hidden = false;
+      $('signin').hidden = true;
+      $('lookup').hidden = true;
+      return load(row.steam,true);
+    }
+  }
+  localStorage.removeItem(saved);
+  message('Steam не подтвердил вход или сессия истекла. Войдите ещё раз.');
+}
+const modes = ['Все','Рейтинговые','Обычные','Street Brawl','Другие'];
+function mode(m){
+  if(m.game_mode===4) return 3;
+  if(m.game_mode!==1) return 4;
+  if(m.match_mode===4 || m.ranked_calibration_match===1 || m.ranked_delta!=null) return 1;
+  return m.match_mode===1?2:4;
+}
+function outcome(m){
+  // Older entries use zero for an unknown individual outcome. Fall back to the winning team.
+  return m.player_match_outcome || ([0,1].includes(m.match_result)?(m.match_result===m.player_team?1:2):0);
+}
+const pct = rows => {
+  const wins = rows.filter(m=>outcome(m)===1).length;
+  const losses = rows.filter(m=>outcome(m)===2).length;
+  return [wins,losses,wins+losses?(100*wins/(wins+losses)).toFixed(1)+'%':'—'];
+};
+const escape = s => String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+let matches=[], heroes={}, selected=0, limit=15, request=0;
+function hero(id){
+  const h=heroes[id];
+  return '<img alt="" src="'+(h?.icon?'heroes/icons/'+encodeURIComponent(h.icon):'assets/icon.png')+'"><div><b>'+escape(h?.name||'Герой '+Number(id))+'</b>';
+}
+function draw(){
+  const rows=matches.filter(m=>!selected||mode(m)===selected);
+  $('modes').innerHTML=modes.map((name,i)=>`<button class="btn" aria-pressed="${selected===i}" data-mode="${i}">${name} · ${i?matches.filter(m=>mode(m)===i).length:matches.length}</button>`).join('');
+  const [w,l,wr]=pct(rows);
+  const sum=k=>rows.reduce((s,m)=>s+Number(m[k]||0),0);
+  const kills=sum('player_kills'), deaths=sum('player_deaths'), assists=sum('player_assists');
+  const metric=(label,value,detail)=>`<div class="metric"><small>${label}</small><strong>${value}</strong><span>${detail}</span></div>`;
+  $('metrics').innerHTML=metric('Матчи',rows.length,w+' побед · '+l+' поражений')+metric('Винрейт',wr,(rows.length-w-l)+' без результата')+
+    metric('KDA',rows.length?((kills+assists)/Math.max(deaths,1)).toFixed(2):'—',kills+' / '+deaths+' / '+assists)+
+    metric('В игре',(sum('match_duration_s')/3600).toFixed(1)+' ч',rows.length?Math.round(sum('match_duration_s')/60/rows.length)+' мин за матч':'—');
+  const groups=new Map();
+  for(const m of rows){
+    if(!groups.has(m.hero_id)) groups.set(m.hero_id,[]);
+    groups.get(m.hero_id).push(m);
+  }
+  $('picks').innerHTML=[...groups].sort((a,b)=>b[1].length-a[1].length).slice(0,6).map(([id,list])=>
+    `<div class="pick">${hero(id)}<small>Матчей · ${list.length}</small></div><b>${pct(list)[2]}</b></div>`).join('')||'Пока нет данных';
+  $('games').innerHTML=rows.slice(0,limit).map(m=>{
+    const result=outcome(m), duration=Number(m.match_duration_s);
+    const score=mode(m)===3 && m.brawl_score_team0!=null?' · '+Number(m['brawl_score_team'+m.player_team])+' : '+Number(m['brawl_score_team'+(1-m.player_team)]):'';
+    return `<div class="match">${hero(m.hero_id)}<small>${new Date(m.start_time*1000).toLocaleDateString('ru-RU')} · #${Number(m.match_id)}</small></div>
+      <div><b class="${result===1?'win':result===2?'loss':''}">${result===1?'Победа':result===2?'Поражение':'Без зачёта'}${score}</b><small>${modes[mode(m)]}</small></div>
+      <div>${Number(m.player_kills)} / ${Number(m.player_deaths)} / ${Number(m.player_assists)}<small>${Math.floor(duration/60)}:${String(duration%60).padStart(2,'0')} · ${(m.net_worth/1000).toFixed(1)} тыс. душ</small></div></div>`;
+  }).join('')||'В доступной истории нет матчей этого режима.';
+  $('more').hidden=limit>=rows.length;
+}
+$('modes').onclick=e=>{if(e.target.dataset.mode){selected=Number(e.target.dataset.mode);limit=15;draw();}};
+$('more').onclick=()=>{limit+=15;draw();};
+async function load(steam,verified=false){
+  const id=Number(BigInt(steam)-base), seq=++request;
+  $('stats').hidden=$('avatar').hidden=true;
+  $('nickname').textContent='Игрок '+id;
+  $('account').textContent='SteamID '+steam;
+  $('tagline').textContent=verified?'STEAM / МОЙ ПРОФИЛЬ':'DEADLOCK / ПУБЛИЧНЫЙ ПРОФИЛЬ';
+  message('Загружаем матчи…');
+  try{
+    const [list,info,assets]=await Promise.all([get(api+id+'/match-history'),get(api+'steam?account_ids='+id).catch(()=>[]),get('heroes/index.json').catch(()=>({heroes:[]}))]);
+    if(seq!==request)return;
+    const player=info[0];
+    if(player?.personaname) $('nickname').textContent=player.personaname;
+    if(/^https:\/\/avatars\.steamstatic\.com\//.test(player?.avatarfull)){
+      $('avatar').src=player.avatarfull;
+      $('avatar').hidden=false;
+    }
+    heroes=Object.fromEntries(assets.heroes.map(h=>[h.id,h]));
+    matches=list.filter(m=>m.account_id===id).sort((a,b)=>b.start_time-a.start_time);
+    selected=0;limit=15;draw();
+    $('stats').hidden=false;
+    message(matches.length?'':'История пуста или недоступна в Deadlock API.');
+  }catch(err){
+    if(seq===request)message(err.message==='429'?'Лимит запросов исчерпан. Повторите позже.':'Не удалось получить историю. Проверьте ID или повторите позже.');
+  }
+}
+$('lookup').onsubmit=e=>{
+  e.preventDefault();
+  const raw=$('sid').value.trim().replace(/^https?:\/\/steamcommunity\.com\/profiles\/(\d+)\/?$/,'$1');
+  if(/^\d{1,17}$/.test(raw)){
+    let steam=BigInt(raw);
+    if(steam<=4294967295n) steam+=base;
+    if(steam>base && steam<=base+4294967295n) return load(String(steam));
+  }
+  message('Введите числовой SteamID64 или ID игрока.');
+};
+login().catch(()=>message('Проверка входа недоступна. Повторите попытку позже.'));
