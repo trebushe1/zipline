@@ -117,6 +117,8 @@ async def main() -> None:
     collector = LiveCollector()
     tg = httpx.AsyncClient()  # shared by Telegram and Firebase
     live_site = realtime.Realtime()
+    from . import steam_login
+    login_task = asyncio.create_task(steam_login.run(live_site)) if live_site.enabled else None
     tracked = set()
     deadline = time.time() + config.RUN_SECONDS if config.RUN_SECONDS else float("inf")
     cursors: dict[str, str] = {}  # tracked channels, read every tick
@@ -309,6 +311,8 @@ async def main() -> None:
             await asyncio.sleep(max(0.5, config.FAST_SECONDS - (time.time() - started)))
     finally:
         steam_task.cancel()
+        if login_task:
+            login_task.cancel()
         meta_task.cancel()
         if presence_task:
             presence_task.cancel()
