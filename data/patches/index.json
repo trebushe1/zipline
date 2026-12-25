@@ -69,7 +69,8 @@
     "code": 2,
     "balance": 0
    },
-   "file": "6960-3545d6e4.json"
+   "file": "6960-3545d6e4.json",
+   "media": 9
   },
   {
    "build": 6959,
@@ -514,8 +515,7 @@
    "alert": {
     "id": 161,
     "media": true
-   },
-   "media": 52
+   }
   },
   {
    "build": 6899,
