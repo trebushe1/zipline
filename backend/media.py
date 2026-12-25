@@ -23,6 +23,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+from urllib.parse import unquote
 from pathlib import Path
 
 from . import config, model_diff
@@ -150,21 +151,54 @@ class SteamFiles:
             log("  [warn] Steam did not give access to one of the manifests (old build?)")
 
     def fetch_with_dependencies(self, paths: set[str]) -> None:
-        """Models need their materials, materials their textures: follow references a few levels down."""
+        """Traverse each build independently, including external meshes and shared materials."""
+        self.links = {m: {} for m in self.manifests}
         wanted = set(paths)
-        for _ in range(4):
-            self.get(wanted)
+        while wanted:
+            batch = sorted(wanted)
+            for i in range(0, len(batch), 300):
+                self.get(set(batch[i:i + 300]))
             wanted = set()
-            for manifest in self.manifests:
+            for manifest, graph in self.links.items():
                 root = self.root(manifest)
-                for p in self.requested:
-                    f = root / p
-                    if f.exists() and f.suffix in (".vmdl_c", ".vmat_c"):
-                        wanted.update(r + "_c" for r in references(f.read_bytes())
-                                      if r.endswith((".vmat", ".vtex", ".vmdl")))
+                for name in batch:
+                    src = root / name
+                    if not src.is_file() or name.endswith(".vtex_c"):
+                        continue
+                    graph[name] = visual_refs(src.read_bytes())
+                    wanted.update(graph[name])
             wanted -= self.requested
-            if not wanted:
-                return
+
+        # A partial Steam response can leave holes in one build. Retry just those
+        # files once, without retrying removed top-level models from the other build.
+        missing = {dep for m, graph in self.links.items() for deps in graph.values()
+                   for dep in deps if not (self.root(m) / dep).is_file()}
+        if missing and not getattr(self, "_retried", False):
+            self._retried = True
+            self.requested.difference_update(missing)
+            previous = self.links
+            self.fetch_with_dependencies(missing)
+            for m, graph in previous.items():
+                self.links[m].update(graph)
+
+
+def visual_refs(data: bytes) -> set[str]:
+    result = set()
+    for ref in references(data):
+        ref = ref.replace(chr(92), "/").removesuffix("_c")
+        if (ref.endswith((".vmdl", ".vmesh", ".vmat", ".vtex", ".vskel"))
+                and not ref.startswith("/") and ".." not in ref.split("/")):
+            result.add(ref + "_c")
+    return result
+
+
+def dependencies(graph, name):
+    pending, seen = {name}, set()
+    while pending:
+        path = pending.pop()
+        seen.add(path)
+        pending.update(graph.get(path, set()) - seen)
+    return seen - {name}
 
 
 def references(data: bytes) -> list[str]:
@@ -212,12 +246,21 @@ def convert_model(vrf: str, citadel: Path, path: str, tmp: Path) -> bytes | None
         return None
     tmp.mkdir(parents=True)
     out = tmp / "model.glb"
-    subprocess.run([vrf, "-i", str(src), "--game", str(citadel / "gameinfo.gi"), "-o", str(out), "-d",
+    result = subprocess.run([vrf, "-i", str(src), "--game", str(citadel / "gameinfo.gi"), "-o", str(out), "-d",
                     "--gltf_export_format", "glb", "--gltf_export_materials", "--gltf_textures_adapt"], capture_output=True, text=True)
-    if not out.exists():
+    if result.returncode or not out.exists():
+        log(f"  [warn] failed model export: {path}")
         return None
-    data = pack_glb(out)
-    return data if len(data) <= MAX_GLB else None
+    try:
+        for size in (2048, TEXTURE_SIZE, 512):
+            data = pack_glb(out, size)
+            if len(data) <= MAX_GLB:
+                return data
+    except (ValueError, KeyError, IndexError, struct.error, OSError) as exc:
+        log(f"  [warn] incomplete model {path}: {exc}")
+        return None
+    log(f"  [warn] model exceeds size limit: {path}")
+    return None
 
 
 def convert_texture(vrf: str, citadel: Path, path: str, tmp: Path) -> bytes | None:
@@ -238,7 +281,7 @@ def convert_texture(vrf: str, citadel: Path, path: str, tmp: Path) -> bytes | No
     return buf.getvalue()
 
 
-def pack_glb(path: Path) -> bytes:
+def pack_glb(path: Path, size: int = TEXTURE_SIZE) -> bytes:
     """Embed the PNGs Source2Viewer writes next to a .glb, shrunk, so one small file holds the model."""
     from PIL import Image
     data = path.read_bytes()
@@ -247,21 +290,47 @@ def pack_glb(path: Path) -> bytes:
     rest = 20 + json_len
     binary = bytearray(data[rest + 8:rest + 8 + struct.unpack_from("<I", data, rest)[0]]) if rest < len(data) else bytearray()
 
-    for image in doc.get("images", []):
-        uri = image.pop("uri", None)
-        if not uri or uri.startswith("data:"):
+    primitives = [p for mesh in doc.get("meshes", []) for p in mesh["primitives"]]
+    if not primitives or any("POSITION" not in p["attributes"] for p in primitives):
+        raise ValueError("missing geometry")
+    images = doc.get("images", [])
+    textures = doc.get("textures", [])
+    for tex in textures:
+        if not 0 <= tex.get("source", -1) < len(images):
+            raise ValueError("missing texture image")
+    for prim in primitives:
+        if "material" not in prim and "COLOR_0" not in prim["attributes"]:
+            raise ValueError("unshaded primitive")
+        if "material" in prim:
+            mat = doc["materials"][prim["material"]]
+            for group in (mat, mat.get("pbrMetallicRoughness", {})):
+                for key, info in group.items():
+                    if key.endswith("Texture") and not 0 <= info["index"] < len(textures):
+                        raise ValueError("broken material texture")
+    for image in images:
+        uri = image.get("uri")
+        if not uri:
+            view = doc["bufferViews"][image["bufferView"]]
+            start = view.get("byteOffset", 0)
+            if not view["byteLength"] or start + view["byteLength"] > len(binary):
+                raise ValueError("missing embedded image")
             continue
-        img_path = path.parent / uri
-        if not img_path.exists():
+        if uri.startswith("data:"):
             continue
+        img_path = (path.parent / unquote(uri)).resolve()
+        if not img_path.is_relative_to(path.parent.resolve()):
+            raise ValueError("image outside export")
+        del image["uri"]
         with Image.open(img_path) as img:
-            img.thumbnail((TEXTURE_SIZE, TEXTURE_SIZE))
+            img = img.convert("RGBA" if "A" in img.getbands() or "transparency" in img.info else "RGB")
+            img.thumbnail((size, size), Image.Resampling.LANCZOS)
             buf = io.BytesIO()
-            if img.mode in ("RGBA", "LA") and img.getchannel("A").getextrema()[0] < 255:
-                img.save(buf, "PNG", optimize=True)
+            # Preserve alpha, normals and packed material channels without JPEG artifacts.
+            if size > 512 or img.mode == "RGBA" or re.search("normal|orm|mask|rough|metal", uri, re.I):
+                img.save(buf, "PNG", compress_level=4)
                 image["mimeType"] = "image/png"
             else:
-                img.convert("RGB").save(buf, "JPEG", quality=82)
+                img.save(buf, "JPEG", quality=94, subsampling=0)
                 image["mimeType"] = "image/jpeg"
         while len(binary) % 4:
             binary.append(0)
@@ -269,7 +338,22 @@ def pack_glb(path: Path) -> bytes:
         image["bufferView"] = len(doc["bufferViews"]) - 1
         binary += buf.getvalue()
     for material in doc.get("materials", []):
-        material.pop("extras", None)  # Source 2 shader parameters, not needed to render
+        # Keep only useful shader flags, never temporary paths from the exporter.
+        params = material.pop("extras", {})
+        def flags(obj):
+            if isinstance(obj, dict):
+                for key, val in obj.items():
+                    if key.upper() in {"F_TRANSLUCENT", "F_ALPHA_TEST", "F_GLASS", "F_SELF_ILLUM"} and val in (1, "1"):
+                        yield key.upper()
+                    yield from flags(val)
+        enabled = set(flags(params))
+        if enabled:
+            material["extras"] = dict.fromkeys(sorted(enabled), True)
+        if material.get("alphaMode", "OPAQUE") == "OPAQUE":
+            if "F_ALPHA_TEST" in enabled:
+                material["alphaMode"] = "MASK"
+            elif "F_TRANSLUCENT" in enabled:
+                material["alphaMode"] = "BLEND"
     for part in doc.get("meshes", []) + doc.get("nodes", []):
         if "name" in part:  # names carry the absolute path of the temporary input file
             part["name"] = part["name"].rsplit("/", 1)[-1]
@@ -300,8 +384,31 @@ def same_picture(a: bytes, b: bytes) -> bool:
         return max(ImageStat.Stat(ImageChops.difference(x, y)).mean) < 2
 
 
-def make_media(summary: dict, sfd: str, vrf: str) -> tuple[str, dict, int, dict] | None:
+def include_related(summary, items, history):
+    """Use actual dependencies of recent models even if only a material changed."""
+    changed = {f["p"] for subject in summary["subjects"] for group in subject["groups"]
+               for f in group["files"]}
+    known = changed | {i["path"] for i in items}
+    slots = MAX_MODELS - sum(i["kind"] == "model" for i in items)
+    for older in history:
+        if slots <= 0:
+            return
+        previous = json.loads((OUT / older["file"]).read_text("utf-8"))
+        for model, deps in previous.get("modelSources", {}).items():
+            if model in known:
+                continue
+            known.add(model)
+            if changed.intersection(deps):
+                subject = previous.get("media", {}).get(model, {}).get("subject", "Модели")
+                items.append(dict(path=model, subject=subject, kind="model", status="m"))
+                slots -= 1
+                if not slots:
+                    return
+
+
+def make_media(summary: dict, sfd: str, vrf: str, history=()) -> tuple[str, dict, int, dict] | None:
     items, boring = pick(summary)
+    include_related(summary, items, history)
     if not items:
         return None
     # Builds read from Steam by backend.tracker carry their manifests; SteamDB's are in its history.
@@ -329,9 +436,19 @@ def make_media(summary: dict, sfd: str, vrf: str) -> tuple[str, dict, int, dict]
                 citadel = game_root(files, manifest, gameinfo, work)
                 sources[side] = citadel / item["path"]
                 convert = convert_model if item["kind"] == "model" else convert_texture
+                if item["kind"] == "model":
+                    deps = dependencies(files.links[manifest], item["path"])
+                    if side == "after" and deps:
+                        summary.setdefault("modelSources", {})[item["path"]] = sorted(deps)
+                    missing = {d for d in deps if not (citadel / d).is_file()}
+                    if missing:
+                        log(f"  [warn] {side} {item['path']} missing {sorted(missing)[:5]}")
+                        entry.setdefault("incomplete", []).append(side)
                 blob = convert(vrf, citadel, item["path"], work / "tmp" / f"{n}-{side}")
                 if blob:
                     blobs[side] = blob
+            if item["kind"] == "model" and "after" not in blobs:
+                continue  # never present an old model as the current object
             if len(blobs) == 2 and item["kind"] == "texture" and same_picture(blobs["before"], blobs["after"]):
                 unchanged += 1  # Valve rebuilds hundreds of assets without touching how they look
                 continue
@@ -339,10 +456,10 @@ def make_media(summary: dict, sfd: str, vrf: str) -> tuple[str, dict, int, dict]
                 # A model can change only inside (ragdoll, animations, skins): say what, and that it looks the same.
                 same_look = model_diff.look_signature(blobs["before"]) == model_diff.look_signature(blobs["after"])
                 inner = model_diff.inner_changes(vrf, sources["before"], sources["after"])
-                if same_look and not inner:
+                if same_look and not inner and not entry.get("incomplete"):
                     unchanged += 1
                     continue
-                if same_look:
+                if same_look and not entry.get("incomplete"):
                     entry["sameLook"] = True
                 if inner:
                     entry["inner"] = inner
@@ -352,6 +469,12 @@ def make_media(summary: dict, sfd: str, vrf: str) -> tuple[str, dict, int, dict]
                 entry[side] = name
             if blobs:
                 media[item["path"]] = entry
+        # Link to an exported parent, never guess attachment transforms from filenames.
+        for parent, deps in summary.get("modelSources", {}).items():
+            if parent in media and not media[parent].get("incomplete"):
+                for dep in deps:
+                    if dep in media and parent not in summary["modelSources"].get(dep, []):
+                        media[dep].setdefault("parentModel", parent)
         if not media:
             return None
 
@@ -407,7 +530,7 @@ def main() -> int:
             log(f"build {entry['build']}: making media")
             made_now += 1
             try:
-                made = make_media(summary, *tools)
+                made = make_media(summary, *tools, history=builds[i+1:i+1+MEDIA_BUILDS])
             except Exception as exc:
                 # Login trouble or rate limits: try again on the next run, keep what is done.
                 log(f"::warning::build {entry['build']}: media failed: {exc}")

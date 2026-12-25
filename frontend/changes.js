@@ -252,7 +252,7 @@ function galleryBlock(media) {
         Скрыто ${[skipped.boring && `${plural(skipped.boring, "мелкий файл", "мелких файла", "мелких файлов")} (окружение, свет, частицы, служебные карты)`,
                   skipped.unchanged && `${skipped.unchanged} без видимых изменений`].filter(Boolean).join(" и ")}.</p>` : "";
   // Visible changes first; models that only changed inside (physics, animations) after them.
-  media = [...media].sort(([, a], [, b]) => Boolean(a.sameLook) - Boolean(b.sameLook));
+  media = [...media].sort(([, a], [, b]) => Boolean(a.parentModel) - Boolean(b.parentModel) || Boolean(a.sameLook) - Boolean(b.sameLook));
   return `<div class="gallery">${media.slice(0, TILES_STEP).map(([p, m]) => mediaTile(p, m)).join("")}</div>
     ${media.length > TILES_STEP ? `<div class="feed-foot"><button class="btn more-tiles">Показать все ${media.length}</button></div>` : ""}
     ${note}`;
@@ -278,6 +278,7 @@ function openMedia(path) {
   const sides = [["before", m.status === "r" ? "Было (удалено)" : "До"], ["after", m.status === "a" ? "Новое" : "После"]].filter(([k]) => m[k]);
   const pane = ([key, title]) => `<figure class="cmp-pane">
     <figcaption>${title}
+      ${m.incomplete?.includes(key) ? "<span>Часть файлов недоступна, вид может отличаться от игры</span>" : ""}
       ${m.kind === "model" ? `<button class="link-btn" data-glass hidden>Убрать стекло</button>
       <button class="btn" type="button" data-png="${key}" disabled>Скачать PNG</button>` : ""}
     </figcaption>
@@ -293,6 +294,7 @@ function openMedia(path) {
       <button class="link-btn" data-copy="${escapeHtml(path)}">${escapeHtml(path)}</button>
       <button class="cmp-close" aria-label="Закрыть">×</button>
     </header>
+    ${m.parentModel ? `<button class="link-btn" data-media="${escapeHtml(m.parentModel)}">Открыть связанную модель целиком</button>` : ""}
     ${m.sameLook || m.inner?.length ? `<div class="cmp-inner">
       ${m.sameLook ? `<p><b>Внешне модель не изменилась</b> — геометрия, текстуры и скелет те же. Поменялось то, что в 3D не видно:</p>` : "<p><b>Кроме внешнего вида, поменялось внутри модели:</b></p>"}
       <ul>${(m.inner || []).map((n) => `<li>${escapeHtml(n)}</li>`).join("")}</ul>
@@ -516,6 +518,12 @@ function wireEvents() {
   const dlg = $("#media-dialog");
   dlg.addEventListener("click", async (e) => {
     if (e.target === dlg || e.target.closest(".cmp-close")) return dlg.close();
+    const related = e.target.closest("[data-media]");
+    if (related) {
+      e.stopPropagation();
+      dlg.addEventListener("close", () => openMedia(related.dataset.media), {once:true});
+      return dlg.close();
+    }
     const copy = e.target.closest("[data-copy]");
     if (copy) {
       try {

@@ -15,11 +15,13 @@ function prepare(root) {
     // The revised globe includes a second sphere with a fir texture.
     if (globe && /^hideout_alphatest_buttonoutline/i.test(mat.name)) mat.visible = false;
     // Source 2 exports this shell as an opaque, double-sided metallic surface.
-    if (/^hideout_snowglobe_glass/i.test(mat.name)) {
+    if (/^hideout_snowglobe_glass/i.test(mat.name) ||
+        (mat.userData.F_GLASS || /(^|_)glass(_|$)/i.test(mat.name)) &&
+        !mat.transparent && !mat.alphaTest && !mat.transmission) {
       glass.push(mat);
       Object.assign(mat, { transparent: true, depthWrite: false, side: T.FrontSide,
         opacity: .11, metalness: 0, roughness: .18, envMapIntensity: 1.5 });
-      mat.color.set(0xbde9ff);
+      if (globe) mat.color.set(0xbde9ff);
       // Keep the city legible while outlining the sphere against light backgrounds.
       mat.onBeforeCompile = shader => {
         shader.fragmentShader = shader.fragmentShader.replace("#include <opaque_fragment>", `
@@ -27,6 +29,17 @@ function prepare(root) {
           diffuseColor.a += .65 * edge * edge;
           #include <opaque_fragment>
         `);
+      };
+    }
+    if (mat.transparent) mat.depthWrite = false;
+    if (!/^hideout_winter2026_medium_color/i.test(mat.name) && mat.emissiveMap && mat.map && (mat.userData.F_SELF_ILLUM ||
+        /self_?illum/i.test(mat.emissiveMap.name))) {
+      // Use the source mask to light the underlying paint instead of adding white.
+      const prior = mat.onBeforeCompile;
+      mat.onBeforeCompile = function(shader, renderer) {
+        prior.call(this, shader, renderer);
+        shader.fragmentShader = shader.fragmentShader.replace("#include <emissivemap_fragment>",
+          "#include <emissivemap_fragment>\n totalEmissiveRadiance *= diffuseColor.rgb;");
       };
     }
     // This mask controls illumination of the painted lid, not white paint.
@@ -83,7 +96,7 @@ function download(view, name) {
 export function mount(dialog, filename, error) {
   const views = [];
   let closed = false;
-  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+
   const draw = v => v.renderer.render(v.scene, v.camera);
   function sync(source) {
     for (const v of views) {
@@ -153,8 +166,17 @@ export function mount(dialog, filename, error) {
     controls.addEventListener("change", () => sync(view));
     observer.observe(canvas);
     resize();
+    const manager = new T.LoadingManager();
+    let failedTexture = false;
+    manager.onError = () => { failedTexture = true; };
+    const loader = new GLTFLoader(manager).setMeshoptDecoder(MeshoptDecoder);
     loader.loadAsync(canvas.dataset.src).then(({scene: root}) => {
       if (closed) return dispose(root);
+      if (failedTexture) {
+        dispose(root);
+        status.textContent = "Не удалось загрузить текстуры. Откройте модель повторно.";
+        return;
+      }
       const glass = prepare(root);
       const bounds = new T.Box3().setFromObject(root, true);
       const radius = bounds.getBoundingSphere(new T.Sphere()).radius;
