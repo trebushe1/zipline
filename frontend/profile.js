@@ -69,7 +69,11 @@ async function login() {
   const callback = params.has('state') || params.has('openid.mode');
   if (callback) history.replaceState(null,'',page);
   const state = callback ? params.get('state') : localStorage.getItem(saved);
-  if (!callback && !state) return;
+  if (!callback && !state) {
+    const id = params.get('player');
+    if (/^[1-9][0-9]{0,9}$/.test(id) && Number(id)<=4294967295) return load(String(base+BigInt(id)));
+    return;
+  }
   if (!/^[a-f0-9]{64}$/.test(state) || (callback && (state !== sessionStorage.getItem(pending) ||
       params.get('openid.mode') !== 'id_res'))) return message('Вход отменён или устарел. Попробуйте снова.');
   message('Проверяем вход через Steam…');
@@ -91,7 +95,7 @@ async function login() {
       if(err.message==='401'||err.message==='403') return null;
       throw err;
     });
-    if(row?.expires>Date.now() && /^765[0-9]{14}$/.test(row.steam)){
+    if(row?.expires>0 && /^765[0-9]{14}$/.test(row.steam)){
       localStorage.setItem(saved,state);
       $('logout').hidden = false;
       $('signin').hidden = true;
@@ -131,7 +135,7 @@ function draw(){
   const sum=k=>rows.reduce((s,m)=>s+Number(m[k]||0),0);
   const kills=sum('player_kills'), deaths=sum('player_deaths'), assists=sum('player_assists');
   const metric=(label,value,detail)=>`<div class="metric"><small>${label}</small><strong>${value}</strong><span>${detail}</span></div>`;
-  $('metrics').innerHTML=metric('Матчи',rows.length,w+' побед · '+l+' поражений')+metric('Винрейт',wr,(rows.length-w-l)+' без результата')+
+  $('metrics').innerHTML=metric('Матчи',rows.length,'Победы '+w+' · Поражения '+l)+metric('Винрейт',wr,(rows.length-w-l)+' без результата')+
     metric('KDA',rows.length?((kills+assists)/Math.max(deaths,1)).toFixed(2):'—',kills+' / '+deaths+' / '+assists)+
     metric('В игре',(sum('match_duration_s')/3600).toFixed(1)+' ч',rows.length?Math.round(sum('match_duration_s')/60/rows.length)+' мин за матч':'—');
   const groups=new Map();
@@ -155,6 +159,7 @@ $('more').onclick=()=>{limit+=15;draw();};
 async function load(steam,verified=false){
   const id=Number(BigInt(steam)-base), seq=++request;
   $('stats').hidden=$('avatar').hidden=true;
+  if(!verified) history.replaceState(null,'',page+'?player='+id);
   $('nickname').textContent='Игрок '+id;
   $('account').textContent='SteamID '+steam;
   $('tagline').textContent=verified?'STEAM / МОЙ ПРОФИЛЬ':'DEADLOCK / ПУБЛИЧНЫЙ ПРОФИЛЬ';

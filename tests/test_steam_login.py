@@ -1,0 +1,38 @@
+import unittest
+from datetime import datetime, timezone
+from urllib.parse import urlencode
+
+import httpx
+from backend import steam_login as login
+
+
+class SteamLogin(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.steam = "76561198047011640"
+        self.state = "a"*64
+        identity = "https://steamcommunity.com/openid/id/" + self.steam
+        self.fields = {
+            "state": self.state, "openid.mode": "id_res", "openid.ns": login.NS,
+            "openid.op_endpoint": login.ENDPOINT, "openid.claimed_id": identity,
+            "openid.identity": identity, "openid.return_to": login.PAGE+"?state="+self.state,
+            "openid.response_nonce": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZabc"),
+            "openid.signed": "claimed_id,identity,return_to,response_nonce,assoc_handle,op_endpoint",
+            "openid.assoc_handle": "fixture", "openid.sig":"fixture",
+        }
+
+    async def test_confirmation_required(self):
+        for valid in (False, True):
+            def response(req):
+                self.assertEqual(str(req.url), login.ENDPOINT)
+                self.assertEqual(req.method, "POST")
+                self.assertIn(b"openid.mode=check_authentication", req.content)
+                return httpx.Response(200, text="is_valid:"+str(valid).lower()+chr(10))
+            async with httpx.AsyncClient(transport=httpx.MockTransport(response)) as client:
+                self.assertEqual(await login.verify(client, urlencode(self.fields)),
+                                 (self.state, self.steam) if valid else None)
+
+    async def test_reject_mismatch_or_expired(self):
+        for key in ["state", "openid.identity", "openid.return_to", "openid.op_endpoint", "openid.signed"]:
+            self.assertIsNone(await login.verify(None, urlencode(self.fields | {key:"b"*64})))
+        self.fields["openid.response_nonce"] = "2020-01-01T00:00:00Zabc"
+        self.assertIsNone(await login.verify(None, urlencode(self.fields)))
