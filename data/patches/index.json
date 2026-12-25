@@ -1,7 +1,391 @@
 {
- "updatedAt": 1797049797681,
+ "updatedAt": 1798223873444,
  "source": "https://github.com/SteamDatabase/GameTracking-Deadlock",
  "builds": [
+  {
+   "build": 6962,
+   "sha": "2959fb085a7431e0648547368564fa8ca0f21403",
+   "time": 1798205605000,
+   "versionDate": "Dec 25 2026 05:08:03",
+   "size": "empty",
+   "weight": 0,
+   "headline": [
+    "Изменения только в коде игры"
+   ],
+   "newHeroes": [],
+   "counts": {
+    "added": 0,
+    "changed": 0,
+    "removed": 0,
+    "strings": 0,
+    "vdata": 0,
+    "code": 2,
+    "balance": 0
+   },
+   "file": "6962-2959fb08.json"
+  },
+  {
+   "build": 6961,
+   "sha": "3306fcdcd04b80a7549d2dc5828a98dfb4bb1b0f",
+   "time": 1798193323000,
+   "versionDate": "Dec 25 2026 02:01:00",
+   "size": "empty",
+   "weight": 0,
+   "headline": [
+    "Только техническое обновление"
+   ],
+   "newHeroes": [],
+   "counts": {
+    "added": 0,
+    "changed": 0,
+    "removed": 0,
+    "strings": 0,
+    "vdata": 0,
+    "code": 0,
+    "balance": 0
+   },
+   "file": "6961-3306fcdc.json"
+  },
+  {
+   "build": 6960,
+   "sha": "3545d6e48768fcefd23b2c54d0134c19e579ad8f",
+   "time": 1798174870000,
+   "versionDate": "Dec 24 2026 16:07:06",
+   "size": "update",
+   "weight": 170,
+   "headline": [
+    "Карта и окружение: новые модели: hideout winter2026 reward large, hideout winter2026 reward medium, hideout winter2026 reward small",
+    "Эффекты: эффекты: новых 19, изменено 6",
+    "Тексты игры: 8 строк",
+    "Параметры: 96 значений"
+   ],
+   "newHeroes": [],
+   "counts": {
+    "added": 46,
+    "changed": 19,
+    "removed": 2,
+    "strings": 8,
+    "vdata": 96,
+    "code": 2,
+    "balance": 0
+   },
+   "file": "6960-3545d6e4.json"
+  },
+  {
+   "build": 6959,
+   "sha": "c9f8e79ab9e770aaca097c28146d2289971d5a0e",
+   "time": 1798153725000,
+   "versionDate": "Dec 24 2026 14:54:05",
+   "size": "hotfix",
+   "weight": 2,
+   "headline": [
+    "Параметры: 3 значения"
+   ],
+   "newHeroes": [],
+   "counts": {
+    "added": 0,
+    "changed": 6,
+    "removed": 0,
+    "strings": 0,
+    "vdata": 3,
+    "code": 4,
+    "balance": 0
+   },
+   "file": "6959-c9f8e79a.json"
+  },
+  {
+   "build": 6957,
+   "sha": "7ab0159c04b45703ca4f3e4c94042fe85cd821e9",
+   "time": 1798127711000,
+   "versionDate": "Dec 24 2026 07:47:15",
+   "size": "hotfix",
+   "weight": 4,
+   "headline": [
+    "Эффекты: эффекты: изменено 6"
+   ],
+   "newHeroes": [],
+   "counts": {
+    "added": 0,
+    "changed": 6,
+    "removed": 0,
+    "strings": 0,
+    "vdata": 0,
+    "code": 0,
+    "balance": 0
+   },
+   "file": "6957-7ab0159c.json"
+  },
+  {
+   "build": 6956,
+   "sha": "89dea6fb2270e5a37d8ad91a1d5e4245f812ce2b",
+   "time": 1798102290000,
+   "versionDate": "Dec 24 2026 00:37:54",
+   "size": "hotfix",
+   "weight": 6,
+   "headline": [
+    "Тексты игры: 21 строка",
+    "Параметры: 2 значения"
+   ],
+   "newHeroes": [],
+   "counts": {
+    "added": 0,
+    "changed": 5,
+    "removed": 0,
+    "strings": 21,
+    "vdata": 2,
+    "code": 1,
+    "balance": 0
+   },
+   "file": "6956-89dea6fb.json"
+  },
+  {
+   "build": 6954,
+   "sha": "10736c70dcc96feca6cd9ce873c9a6a30090e6f3",
+   "time": 1798085610000,
+   "versionDate": "Dec 23 2026 19:37:36",
+   "size": "empty",
+   "weight": 0,
+   "headline": [
+    "Изменения только в коде игры"
+   ],
+   "newHeroes": [],
+   "counts": {
+    "added": 0,
+    "changed": 0,
+    "removed": 0,
+    "strings": 0,
+    "vdata": 0,
+    "code": 2,
+    "balance": 0
+   },
+   "file": "6954-10736c70.json"
+  },
+  {
+   "build": 6953,
+   "sha": "ea71e188078867ecb64ec5d592ff5d0bfc4883e7",
+   "time": 1798074531000,
+   "versionDate": "Dec 23 2026 16:44:36",
+   "size": "hotfix",
+   "weight": 1,
+   "headline": [
+    "Параметры: 3 значения"
+   ],
+   "newHeroes": [],
+   "counts": {
+    "added": 0,
+    "changed": 2,
+    "removed": 0,
+    "strings": 0,
+    "vdata": 3,
+    "code": 0,
+    "balance": 0
+   },
+   "file": "6953-ea71e188.json"
+  },
+  {
+   "build": 6950,
+   "sha": "03a825eb5ac38751e6a3d45fc8d0f2313a48b724",
+   "time": 1798038960000,
+   "versionDate": "Dec 23 2026 07:04:47",
+   "size": "hotfix",
+   "weight": 0,
+   "headline": [
+    "Параметры: 1 значение"
+   ],
+   "newHeroes": [],
+   "counts": {
+    "added": 0,
+    "changed": 1,
+    "removed": 0,
+    "strings": 0,
+    "vdata": 1,
+    "code": 1,
+    "balance": 0
+   },
+   "file": "6950-03a825eb.json"
+  },
+  {
+   "build": 6949,
+   "sha": "32a3b4edd2482a3d9362e11f5cc2ea36e3e945ac",
+   "time": 1798036972000,
+   "versionDate": "Dec 23 2026 06:30:48",
+   "size": "hotfix",
+   "weight": 1,
+   "headline": [
+    "Параметры: 2 значения"
+   ],
+   "newHeroes": [],
+   "counts": {
+    "added": 0,
+    "changed": 1,
+    "removed": 0,
+    "strings": 0,
+    "vdata": 2,
+    "code": 2,
+    "balance": 0
+   },
+   "file": "6949-32a3b4ed.json"
+  },
+  {
+   "build": 6948,
+   "sha": "c4d83d6456c2afed78622e1d3f95751b88bfc385",
+   "time": 1798031519000,
+   "versionDate": "Dec 23 2026 01:02:12",
+   "size": "hotfix",
+   "weight": 0,
+   "headline": [
+    "Параметры: 1 значение"
+   ],
+   "newHeroes": [],
+   "counts": {
+    "added": 0,
+    "changed": 1,
+    "removed": 0,
+    "strings": 0,
+    "vdata": 1,
+    "code": 1,
+    "balance": 0
+   },
+   "file": "6948-c4d83d64.json"
+  },
+  {
+   "build": 6947,
+   "sha": "27bc7cc394660cdb62e512492ed1a192b84bb265",
+   "time": 1798000839000,
+   "versionDate": "Dec 22 2026 20:33:17",
+   "size": "hotfix",
+   "weight": 1,
+   "headline": [
+    "Параметры: 3 значения"
+   ],
+   "newHeroes": [],
+   "counts": {
+    "added": 0,
+    "changed": 2,
+    "removed": 0,
+    "strings": 0,
+    "vdata": 3,
+    "code": 2,
+    "balance": 0
+   },
+   "file": "6947-27bc7cc3.json"
+  },
+  {
+   "build": 6942,
+   "sha": "e4e5789b1e477ef35f3105e1756b0706704763d3",
+   "time": 1797985228000,
+   "versionDate": "Dec 22 2026 16:10:08",
+   "size": "hotfix",
+   "weight": 0,
+   "headline": [
+    "Параметры: 1 значение"
+   ],
+   "newHeroes": [],
+   "counts": {
+    "added": 0,
+    "changed": 2,
+    "removed": 0,
+    "strings": 0,
+    "vdata": 1,
+    "code": 1,
+    "balance": 0
+   },
+   "file": "6942-e4e5789b.json"
+  },
+  {
+   "build": 6940,
+   "sha": "2005c4adc1d488383973e40c4a07795ad7fb563f",
+   "time": 1797980645000,
+   "versionDate": "Dec 22 2026 14:56:05",
+   "size": "hotfix",
+   "weight": 5,
+   "headline": [
+    "Баланс: 1 изменение — предметы (1)",
+    "Тексты игры: 3 строки"
+   ],
+   "newHeroes": [],
+   "counts": {
+    "added": 0,
+    "changed": 2,
+    "removed": 0,
+    "strings": 3,
+    "vdata": 4,
+    "code": 0,
+    "balance": 1
+   },
+   "file": "6940-2005c4ad.json"
+  },
+  {
+   "build": 6938,
+   "sha": "67e466e84973bf2c19dd629fb84605a5e1a111ee",
+   "time": 1797976639000,
+   "versionDate": "Dec 22 2026 13:49:40",
+   "size": "major",
+   "weight": 4555,
+   "headline": [
+    "Баланс: 69 изменений — предметы (69)",
+    "Эффекты: текстуры: +30 текстур",
+    "Карта и окружение: новые модели: christmas broker item reindeer, christmas broker item sleigh, christmas letter to santa present и ещё 19",
+    "Интерфейс: текстуры: +72 текстуры, изменено 5 текстур",
+    "Тексты игры: 760 строк"
+   ],
+   "newHeroes": [],
+   "counts": {
+    "added": 824,
+    "changed": 160,
+    "removed": 0,
+    "strings": 760,
+    "vdata": 9093,
+    "code": 8,
+    "balance": 69
+   },
+   "file": "6938-67e466e8.json"
+  },
+  {
+   "build": 6916,
+   "sha": "25ad7bc303b2e3e4c617a6bb63629e1e8961d40a",
+   "time": 1797759536000,
+   "versionDate": "Dec 20 2026 01:19:18",
+   "size": "hotfix",
+   "weight": 6,
+   "headline": [
+    "Баланс: 2 изменения — предметы (1)"
+   ],
+   "newHeroes": [],
+   "counts": {
+    "added": 0,
+    "changed": 1,
+    "removed": 0,
+    "strings": 0,
+    "vdata": 0,
+    "code": 0,
+    "balance": 2
+   },
+   "file": "6916-25ad7bc3.json"
+  },
+  {
+   "build": 6915,
+   "sha": "1936827edbd39ed83ec99a35ffa138f7f6eda966",
+   "time": 1797742207000,
+   "versionDate": "Dec 19 2026 19:37:55",
+   "size": "update",
+   "weight": 54,
+   "headline": [
+    "Баланс: 14 изменений — предметы (7)",
+    "Тексты игры: 3 строки"
+   ],
+   "newHeroes": [],
+   "counts": {
+    "added": 0,
+    "changed": 2,
+    "removed": 0,
+    "strings": 3,
+    "vdata": 39,
+    "code": 4,
+    "balance": 14
+   },
+   "file": "6915-1936827e.json"
+  },
   {
    "build": 6913,
    "sha": "766e649b1c3a449b0cbbae7bc6ea4b75cc13c4c3",
@@ -344,465 +728,7 @@
    },
    "file": "6883-m29223358.json",
    "manifest": "4638006000929223358"
-  },
-  {
-   "build": 6882,
-   "sha": "d03dfb51dbe72fb31b219ce984c7da9b6c36b41e",
-   "time": 1795833274334,
-   "versionDate": "Nov 27 2026 17:33:46",
-   "size": "update",
-   "weight": 27,
-   "headline": [
-    "Баланс: 8 изменений — Baba, Apollo"
-   ],
-   "newHeroes": [],
-   "counts": {
-    "added": 0,
-    "changed": 2,
-    "removed": 0,
-    "strings": 0,
-    "vdata": 10,
-    "code": 0,
-    "balance": 8
-   },
-   "file": "6882-m30828504.json",
-   "manifest": "4713761052630828504",
-   "alert": {
-    "id": 126,
-    "media": false
-   }
-  },
-  {
-   "build": 6880,
-   "sha": "6e1657dc1ba3201f40ee11cd0b198c29165ceee1",
-   "time": 1795799017726,
-   "versionDate": "Nov 27 2026 08:57:36",
-   "size": "hotfix",
-   "weight": 0,
-   "headline": [
-    "Тексты игры: 1 строка",
-    "Параметры: 1 значение"
-   ],
-   "newHeroes": [],
-   "counts": {
-    "added": 0,
-    "changed": 1,
-    "removed": 0,
-    "strings": 1,
-    "vdata": 1,
-    "code": 0,
-    "balance": 0
-   },
-   "file": "6880-m00576933.json",
-   "manifest": "4916331402500576933",
-   "alert": {
-    "id": 123,
-    "media": false
-   }
-  },
-  {
-   "build": 6877,
-   "sha": "aa62e42b1dfd3c8c2ec0271e9844a4327d04bd00",
-   "time": 1795791687517,
-   "versionDate": "Nov 27 2026 06:55:18",
-   "size": "hotfix",
-   "weight": 1,
-   "headline": [
-    "Параметры: 2 значения"
-   ],
-   "newHeroes": [],
-   "counts": {
-    "added": 0,
-    "changed": 1,
-    "removed": 0,
-    "strings": 0,
-    "vdata": 2,
-    "code": 0,
-    "balance": 0
-   },
-   "file": "6877-m05887078.json",
-   "manifest": "6510831729605887078",
-   "alert": {
-    "id": 120,
-    "media": false
-   }
-  },
-  {
-   "build": 6875,
-   "sha": "9acec764b7d8a513d3c65778fae50bcde2c82e23",
-   "time": 1795761688816,
-   "versionDate": "Nov 26 2026 22:34:43",
-   "size": "hotfix",
-   "weight": 0,
-   "headline": [
-    "Параметры: 1 значение"
-   ],
-   "newHeroes": [],
-   "counts": {
-    "added": 0,
-    "changed": 1,
-    "removed": 0,
-    "strings": 0,
-    "vdata": 1,
-    "code": 0,
-    "balance": 0
-   },
-   "file": "6875-m46744851.json",
-   "manifest": "1486913882346744851",
-   "alert": {
-    "id": 118,
-    "media": false
-   }
-  },
-  {
-   "build": 6873,
-   "sha": "db097721d781c958f30897b863509e331027e4ad",
-   "time": 1795757364856,
-   "versionDate": "Nov 26 2026 21:18:51",
-   "size": "empty",
-   "weight": 0,
-   "headline": [
-    "Только техническое обновление"
-   ],
-   "newHeroes": [],
-   "counts": {
-    "added": 0,
-    "changed": 0,
-    "removed": 0,
-    "strings": 0,
-    "vdata": 0,
-    "code": 0,
-    "balance": 0
-   },
-   "file": "6873-m03348358.json",
-   "manifest": "2973968928603348358"
-  },
-  {
-   "build": 6872,
-   "sha": "9e393e3343f1edd070733868d7d2adc560a8cd1e",
-   "time": 1795756028181,
-   "versionDate": "Nov 26 2026 20:59:59",
-   "size": "empty",
-   "weight": 0,
-   "headline": [
-    "Только техническое обновление"
-   ],
-   "newHeroes": [],
-   "counts": {
-    "added": 0,
-    "changed": 1,
-    "removed": 0,
-    "strings": 0,
-    "vdata": 0,
-    "code": 0,
-    "balance": 0
-   },
-   "file": "6872-m20346427.json",
-   "manifest": "7773707049820346427"
-  },
-  {
-   "build": 6871,
-   "sha": "16a877a07070903e76dc84c82c795cf4b49b56d7",
-   "time": 1795713808864,
-   "versionDate": "Nov 26 2026 09:08:58",
-   "size": "major",
-   "weight": 1422,
-   "headline": [
-    "Баланс: 224 изменения — Violet, Holliday, Abrams, Baba, предметы (5)",
-    "Герои в разработке: Generic Person, TargetDummy — 3 правки",
-    "Карта и окружение: новые модели: balloon manticat, balloon owl, balloon pizza model и ещё 4",
-    "Эффекты: эффекты: новых 15",
-    "Интерфейс: текстуры: +2 текстуры"
-   ],
-   "newHeroes": [],
-   "counts": {
-    "added": 100,
-    "changed": 53,
-    "removed": 0,
-    "strings": 109,
-    "vdata": 1393,
-    "code": 0,
-    "balance": 224
-   },
-   "file": "6871-m95406110.json",
-   "manifest": "618142853395406110",
-   "alert": {
-    "id": 108,
-    "media": true
-   }
-  },
-  {
-   "build": 6868,
-   "sha": "e97e7abfe64060bf044615ba13fc3d51bc0ac197",
-   "time": 1795563753625,
-   "versionDate": "Nov 24 2026 15:39:34",
-   "size": "hotfix",
-   "weight": 20,
-   "headline": [
-    "Параметры: 68 значений"
-   ],
-   "newHeroes": [],
-   "counts": {
-    "added": 0,
-    "changed": 1,
-    "removed": 0,
-    "strings": 0,
-    "vdata": 68,
-    "code": 0,
-    "balance": 0
-   },
-   "file": "6868-m96801332.json",
-   "manifest": "4061249698196801332",
-   "alert": {
-    "id": 104,
-    "media": false
-   }
-  },
-  {
-   "build": 6866,
-   "sha": "feb0956180b921e623fa19e18501d7c355050301",
-   "time": 1795550404407,
-   "versionDate": "Nov 24 2026 11:36:01",
-   "size": "major",
-   "weight": 7247,
-   "headline": [
-    "Карта и окружение: переделаны модели: soul container",
-    "Параметры: 24145 значений"
-   ],
-   "newHeroes": [],
-   "counts": {
-    "added": 0,
-    "changed": 7,
-    "removed": 0,
-    "strings": 0,
-    "vdata": 24145,
-    "code": 0,
-    "balance": 0
-   },
-   "file": "6866-m47462729.json",
-   "manifest": "5088399206847462729",
-   "alert": {
-    "id": 99,
-    "media": true
-   }
-  },
-  {
-   "build": 6865,
-   "sha": "eaddfb0354c0a78a6e2e25ecfdfc22902cfe1972",
-   "time": 1795462844075,
-   "versionDate": "Nov 23 2026 11:30:19",
-   "size": "update",
-   "weight": 74,
-   "headline": [
-    "Карта и окружение: новые модели: blockout cable 10 01, blockout cable anchor 01, blockout cable connector 01 и ещё 6",
-    "Эффекты: эффекты: изменено 3"
-   ],
-   "newHeroes": [],
-   "counts": {
-    "added": 11,
-    "changed": 3,
-    "removed": 0,
-    "strings": 0,
-    "vdata": 0,
-    "code": 0,
-    "balance": 0
-   },
-   "file": "6865-m98485038.json",
-   "manifest": "2416908361898485038",
-   "alert": {
-    "id": 96,
-    "media": false
-   }
-  },
-  {
-   "build": 6864,
-   "sha": "0066a5dfbb84afcecd14aa9224d0345ce40bf916",
-   "time": 1795041484645,
-   "versionDate": "Nov 18 2026 14:12:48",
-   "size": "empty",
-   "weight": 0,
-   "headline": [
-    "Только техническое обновление"
-   ],
-   "newHeroes": [],
-   "counts": {
-    "added": 0,
-    "changed": 0,
-    "removed": 0,
-    "strings": 0,
-    "vdata": 0,
-    "code": 0,
-    "balance": 0
-   },
-   "file": "6864-m98168750.json",
-   "manifest": "756140601198168750"
-  },
-  {
-   "build": 6863,
-   "sha": "320afb012bb9048b109d0a8af54fa1006f809866",
-   "time": 1795037871173,
-   "versionDate": "Nov 18 2026 09:47:45",
-   "size": "major",
-   "weight": 1213,
-   "headline": [
-    "Baba: переделаны модели: baba",
-    "Карта и окружение: текстуры: удалено 2"
-   ],
-   "newHeroes": [],
-   "counts": {
-    "added": 0,
-    "changed": 4732,
-    "removed": 79,
-    "strings": 0,
-    "vdata": 0,
-    "code": 0,
-    "balance": 0
-   },
-   "file": "6863-m85063041.json",
-   "manifest": "2884704357985063041",
-   "alert": {
-    "id": 92,
-    "media": true
-   }
-  },
-  {
-   "build": 6861,
-   "sha": "89cd7daf301cc3df119069296039048446553296",
-   "time": 1794433178237,
-   "versionDate": "Nov 09 2026 10:12:11",
-   "size": "hotfix",
-   "weight": 0,
-   "headline": [
-    "Только техническое обновление"
-   ],
-   "newHeroes": [],
-   "counts": {
-    "added": 0,
-    "changed": 1,
-    "removed": 0,
-    "strings": 0,
-    "vdata": 0,
-    "code": 0,
-    "balance": 0
-   },
-   "file": "6861-m81119043.json",
-   "manifest": "3164984248281119043",
-   "alert": {
-    "id": 89,
-    "media": false
-   }
-  },
-  {
-   "build": 6860,
-   "sha": "70db40c5596a2ff368dff1d78a2a35305d65297d",
-   "time": 1793926281042,
-   "versionDate": "Nov 05 2026 16:40:40",
-   "size": "hotfix",
-   "weight": 20,
-   "headline": [
-    "Victor: переделаны модели: frank",
-    "Rem: переделаны модели: familiar, familiar wip",
-    "Интерфейс: текстуры: изменено 1 текстура",
-    "Параметры: 1 значение"
-   ],
-   "newHeroes": [],
-   "counts": {
-    "added": 0,
-    "changed": 14,
-    "removed": 0,
-    "strings": 0,
-    "vdata": 1,
-    "code": 0,
-    "balance": 0
-   },
-   "file": "6860-m83788394.json",
-   "manifest": "2939123716983788394",
-   "alert": {
-    "id": 80,
-    "media": true
-   }
-  },
-  {
-   "build": 6858,
-   "sha": "38eafaeb4c042e8f5d0385db00625e97d21d295d",
-   "time": 1793915334924,
-   "versionDate": "Nov 05 2026 13:36:50",
-   "size": "hotfix",
-   "weight": 1,
-   "headline": [
-    "Тексты игры: 1 строка"
-   ],
-   "newHeroes": [],
-   "counts": {
-    "added": 0,
-    "changed": 3,
-    "removed": 0,
-    "strings": 1,
-    "vdata": 0,
-    "code": 0,
-    "balance": 0
-   },
-   "file": "6858-m05480578.json",
-   "manifest": "3255813969905480578",
-   "alert": {
-    "id": 78,
-    "media": false
-   }
-  },
-  {
-   "build": 6857,
-   "sha": "a024a6a135ea3d451a098f4e42417fac9c94561a",
-   "time": 1793912303513,
-   "versionDate": "Nov 05 2026 12:51:20",
-   "size": "hotfix",
-   "weight": 1,
-   "headline": [
-    "Тексты игры: 4 строки"
-   ],
-   "newHeroes": [],
-   "counts": {
-    "added": 0,
-    "changed": 2,
-    "removed": 0,
-    "strings": 4,
-    "vdata": 0,
-    "code": 0,
-    "balance": 0
-   },
-   "file": "6857-m14336643.json",
-   "manifest": "5276872409314336643",
-   "alert": {
-    "id": 76,
-    "media": false
-   }
-  },
-  {
-   "build": 6855,
-   "sha": "b76e8fec04631a4a9b478a714aa0869eb054540f",
-   "time": 1793911235066,
-   "versionDate": "Nov 05 2026 12:34:19",
-   "size": "hotfix",
-   "weight": 0,
-   "headline": [
-    "Параметры: 1 значение"
-   ],
-   "newHeroes": [],
-   "counts": {
-    "added": 0,
-    "changed": 1,
-    "removed": 0,
-    "strings": 0,
-    "vdata": 1,
-    "code": 0,
-    "balance": 0
-   },
-   "file": "6855-m40186827.json",
-   "manifest": "6805999837340186827",
-   "alert": {
-    "id": 73,
-    "media": false
-   }
   }
  ],
- "notifiedUpTo": 1797049797118
+ "notifiedUpTo": 1798205605000
 }
