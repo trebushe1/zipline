@@ -1,0 +1,61 @@
+name: Export Chat HUD
+on:
+  push:
+    branches: [export-chat-hud]
+permissions:
+  contents: read
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - run: python -c "from backend.media import tool_paths; tool_paths()"
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - shell: python
+        env:
+          STEAM_USERNAME: ${{ secrets.STEAM_USERNAME }}
+          STEAM_PASSWORD: ${{ secrets.STEAM_PASSWORD }}
+        run: |
+          import os, sys, tempfile
+          from pathlib import Path
+          sys.path.insert(0, os.getcwd())
+          from backend import media, tracker
+          if not all(os.getenv(k) for k in ('STEAM_USERNAME','STEAM_PASSWORD')):
+              sys.exit('Steam secrets missing')
+          info = 'game/citadel/gameinfo.gi'
+          sfd, vrf = media.tool_paths()
+          manifest = tracker.latest_manifest(sfd)
+          print('Depot manifest', manifest)
+          with tempfile.TemporaryDirectory() as tmp:
+              work = Path(tmp)
+              files = media.SteamFiles(sfd, work, [manifest])
+              import shutil, subprocess
+              paths=[line.split()[0] for line in """panorama/images/hud/top_bar/chat_arrow_blank_png.vtex_c
+          panorama/images/hud/top_bar/chat_arrow_png.vtex_c
+          panorama/images/hud/top_bar/chat_bubble_speaker_arrow.vsvg_c
+          panorama/images/hud/top_bar/chat_texture_png.vtex_c""".splitlines()]
+              files.get(set(paths))
+              out=work/'textures'
+              out.mkdir()
+              for path in paths:
+                  src=files.root(manifest)/path
+                  shutil.copy(src,out)
+                  subprocess.run([vrf,'-i',str(src),'-o',str(out/src.stem),'-d'],capture_output=True)
+              shutil.make_archive('textures','zip',out)
+      - run: |
+          echo 'MIIEATCCAmmgAwIBAgIUdWRy2W2nPePMW83ZDBvO5rhElt0wDQYJKoZIhvcNAQELBQAwEDEOMAwGA1UEAwwFZ2lmdHMwHhcNMjYxMjI1MTQxMzE1WhcNMjcwMTAxMTQxMzE1WjAQMQ4wDAYDVQQDDAVnaWZ0czCCAaIwDQYJKoZIhvcNAQEBBQADggGPADCCAYoCggGBAMV2I5AyuS18P3MSbIIErXePHJMNJ0kfyOlTKUHjAbFTuzbmopkqePdXaC7XmsCddW951JkL1mTBMXFxucpvksOHOm9BGpaa1x6p72jH4PhGpFNgV132Ol9QZZgZleBawNS+m3Rr+/zecbZC2jnzqnUFYOe3DorGoLUEqmKttD85kp7BWjWHOejLKRatqRH2aDLAW2VrOfRDYWVDl3uapV57OALL2DO3gUcVkgJGBO2Xo7MHGlNvfhHr7lyrP22gaBR1Ppu/dyLvAfloYuzbnt6+BjFQlNC5lHKGvCg1kJEcZHdPuW1q2BCOlECAbfjhWpQIwLcRsfhojquwZ6Ttj7IQVxI+l/AQqlDL8o5+DxpxuVgW2TFjbpZXbvgAp7tQ0Ith29YlAWrLQ0NnEi4IFjpTx2dOoe9zgkMLmq5nutEyQU2n0E0260JpNI2hGSaptHzmsgygVKpOA5WrW5CDT7F4xHzKSKUDbnhBpUEg8pphddokBGsEXHVO1mcGHs/FNwIDAQABo1MwUTAdBgNVHQ4EFgQU54YUIWNC0SiPMUnsMhwuOGwdCtIwHwYDVR0jBBgwFoAU54YUIWNC0SiPMUnsMhwuOGwdCtIwDwYDVR0TAQH/BAUwAwEB/zANBgkqhkiG9w0BAQsFAAOCAYEAwTKHc6f/zqlzgOzKJ/GDqMJyiKvONArTPtYnIdPWYne80ePy0roPcEUNHMxKPbJCg1r9QErkvaysRGqYuw6B1bHBp0a8CJQZEkOUtT5fVKSmbCwFs0XjTcuNBjEDmynIufnTYiaSpXIarjzA2GcMqENfmlXvnbHfZ5XDe34LlQpaHfiqhwq7+976mwxGXt8+BNG/Yw3uqL6zR3JqcBbkyT6IHDhWbaOgiWX2fz8b/1Iz5Un+elXZRaWYla/tV2a893v5JOSnYbuRpSDccr7qyuJzSqcVVLl6481oY0nv6mM8u4y1GGxvXEmhob1QvqxJbpnC8QitaCdBPAnl5rZfWhkzdssf+2eblKhGl++agQWuOpM61+X+NSpoao89NhEHu7AfJfBK8j1toNxJoQMHki2uKxmNosbFKR1zsgIv4oNghRlEZFjCZbZUe1u4mhN1GArRZUcQiCS3aKALdv/ieE1J5Q7RiDpM48j7x2EVQQL7XNY9q90sEfoPmf503mAO' | base64 -d | openssl x509 -inform DER -out export.crt
+          openssl cms -encrypt -binary -aes256 -in textures.zip -outform DER -out model.cms export.crt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chat-hud
+          path: model.cms
+          retention-days: 3
+          if-no-files-found: error
