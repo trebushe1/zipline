@@ -646,17 +646,34 @@ function initTheme() {
 // ── Real time ──────────────────────────────────────────
 // The server pushes each new build to Firebase before the site deploy, so open pages
 // get it within seconds.
+let progressTimer;
+function progress(signal) {
+  const box = $("#patch-progress");
+  clearTimeout(progressTimer);
+  const remaining = Number(signal?.at) + 10 * 60000 - Date.now();
+  box.hidden = true;
+  if (!Number.isSafeInteger(signal?.version) || !(remaining > 0) || remaining > 610000) return;
+  box.textContent = `Вышла версия Deadlock ${signal.version}. Проверяем файлы игры…`;
+  box.hidden = false;
+  progressTimer = setTimeout(() => { box.hidden = true; }, remaining);
+}
+
 async function subscribeLive() {
   const { realtimeUrl } = await getJson("patches/realtime.json").catch(() => ({}));
   if (!realtimeUrl || !window.EventSource) return;
   const stream = new EventSource(`${realtimeUrl}/live/patches.json`);
   stream.addEventListener("put", (ev) => {
     const { path, data } = JSON.parse(ev.data);
-    if (path !== "/" || !data?.index || !data?.summary) return;
+    if (path === "/detected") return progress(data);
+    if (path !== "/") return;
+    progress(data?.detected);
+    if (!data?.index || !data?.summary) return;
     const index = JSON.parse(data.index);
     if (index.updatedAt < state.index.updatedAt) return;
     const summary = JSON.parse(data.summary);
     const isNew = !state.index.builds.some((b) => b.file === data.file);
+    const followLatest = !location.search && !state.q && !$("#media-dialog").open &&
+      state.file === state.index.builds.find(b => b.size !== "empty")?.file;
     state.live[data.file] = summary;
     state.index = index;
     updateStatus();
@@ -666,6 +683,11 @@ async function subscribeLive() {
         state.build = { ...summary, mediaFromRelease: true };
         renderBuild();
       }
+    } else if (isNew && followLatest) {
+      state.file = data.file;
+      state.build = { ...summary, mediaFromRelease: true };
+      renderBuildList();
+      renderBuild();
     } else if (isNew) {
       const bar = $("#live-bar");
       bar.textContent = `🛠 Вышел новый билд ${summary.build} — открыть`;
@@ -717,7 +739,7 @@ async function init() {
   await selectBuild(first.file, Boolean(wanted));
   subscribeLive().catch(console.error);
   const refresh = () => refreshPublished().catch(console.warn);
-  setInterval(refresh, 60000);
+  setInterval(refresh, 20000);
   document.addEventListener("visibilitychange", refresh);
 }
 

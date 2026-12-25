@@ -598,6 +598,12 @@ def main() -> int:
         print(f"build {commit['build']} ({commit['sha'][:8]}): {summary['size']}, {time.time() - started:.1f}s")
 
     builds = sorted(builds + own, key=lambda b: -b["time"])[:KEEP_BUILDS]
+    # Cache only the manifest belonging to this exact SteamDB commit.
+    if builds and not builds[0].get("manifest") and not builds[0].get("depotManifest"):
+        from .media import manifest_id
+        depot = manifest_id(builds[0]["sha"])
+        if depot:
+            builds[0] = dict(builds[0], depotManifest=depot)
     if builds == index.get("builds"):
         print("no new builds")
         return 0

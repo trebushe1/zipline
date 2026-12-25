@@ -1,7 +1,7 @@
 name: Live collector
 
 # One long run polls Discord every few seconds for ~5h45m, then starts its own
-# successor. The hourly schedule restarts the chain if it ever breaks.
+# successor. The ten-minute schedule restarts the chain if it ever breaks.
 on:
   workflow_dispatch:
     inputs:
@@ -10,7 +10,7 @@ on:
         type: boolean
         default: false
   schedule:
-    - cron: "17 * * * *"
+    - cron: "3,13,23,33,43,53 * * * *"
 
 permissions:
   contents: write
@@ -28,7 +28,7 @@ jobs:
         if: ${{ !inputs.chain }}
         run: |
           others=$(gh run list -R "$GITHUB_REPOSITORY" --workflow live.yml --status in_progress \
-            --json databaseId --jq "[.[] | select(.databaseId != ${{ github.run_id }})] | length")
+            --json databaseId --jq "[.[] | select(.databaseId < ${{ github.run_id }})] | length")
           echo "skip=$([ "$others" -gt 0 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
 
       - uses: actions/checkout@v4

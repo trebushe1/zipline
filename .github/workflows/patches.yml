@@ -6,12 +6,16 @@ name: Patch tracker
 on:
   workflow_dispatch:
     inputs:
+      verify:
+        description: Check Telegram destination without sending a message
+        type: boolean
+        default: false
       backfill:
         description: Refresh recent history before checking Steam
         type: boolean
         default: false
   schedule:
-    - cron: "*/20 * * * *"
+    - cron: "7,17,27,37,47,57 * * * *"
 
 permissions:
   contents: write
@@ -52,7 +56,7 @@ jobs:
       - run: pip install -q pillow httpx google-auth requests
 
       - name: Verify Telegram destination without posting
-        if: github.event_name == 'workflow_dispatch'
+        if: inputs.verify
         continue-on-error: true
         shell: python
         run: |
@@ -87,17 +91,22 @@ jobs:
         continue-on-error: true
         run: python -m backend.tracker
 
-      - name: Telegram alert
-        run: python -m backend.build_alerts
-
-      - name: Publish the summary
-        run: scripts/publish_patches.sh "new Deadlock build summaries"
-      - name: Update open changes pages
+      - name: Publish to Firebase and Telegram in parallel
+        id: notify
         continue-on-error: true
-        run: python -m backend.patches_live
         env:
           FIREBASE_DB_URL: ${{ vars.FIREBASE_DB_URL }}
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          python -m backend.patches_live &
+          live=$!
+          status=0
+          python -m backend.build_alerts || status=1
+          wait "$live" || status=1
+          exit "$status"
+
+      - name: Publish the summary
+        run: scripts/publish_patches.sh "new Deadlock build summaries"
 
       - name: Builds from SteamDB's tracking repo
         id: steamdb
@@ -121,21 +130,26 @@ jobs:
         continue-on-error: true
         run: python -m backend.media
 
-      - name: Add the media line to Telegram alerts
-        run: python -m backend.build_alerts --media
-
-      - name: Publish models and textures
-        run: scripts/publish_patches.sh "Deadlock build media"
-      - name: Update open changes pages
+      - name: Publish to Firebase and Telegram in parallel (media)
+        id: notify_media
         continue-on-error: true
-        run: python -m backend.patches_live
         env:
           FIREBASE_DB_URL: ${{ vars.FIREBASE_DB_URL }}
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          python -m backend.patches_live &
+          live=$!
+          status=0
+          python -m backend.build_alerts --media || status=1
+          wait "$live" || status=1
+          exit "$status"
+
+      - name: Publish models and textures
+        run: scripts/publish_patches.sh "Deadlock build media"
 
       # Failed steps above let the rest finish; the run is still marked failed so GitHub emails about it.
       - name: Report failures
-        if: steps.tracker.outcome == 'failure' || steps.media.outcome == 'failure'
+        if: steps.tracker.outcome == 'failure' || steps.media.outcome == 'failure' || steps.notify.outcome == 'failure' || steps.notify_media.outcome == 'failure'
         run: |
           echo "::error::tracker: ${{ steps.tracker.outcome }}, media: ${{ steps.media.outcome }}"
           exit 1

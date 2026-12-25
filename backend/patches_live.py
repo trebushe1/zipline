@@ -29,12 +29,18 @@ async def main() -> int:
         return 0
     summary = (OUT / newest["file"]).read_text("utf-8")
     async with httpx.AsyncClient() as client:
-        await live.put(client, "live/patches", {
+        previous = await live.get(client, "live/patches")
+        encoded = json.dumps(index, ensure_ascii=False)
+        if previous and previous.get("summary") == summary and previous.get("index") == encoded:
+            return 0
+        sent = await live.put(client, "live/patches", {
             "updatedAt": int(time.time() * 1000),
-            "index": json.dumps(index, ensure_ascii=False),
+            "index": encoded,
             "file": newest["file"],
             "summary": summary,
         })
+    if not sent:
+        return 1
     print(f"live: build {newest['build']} sent to Firebase")
     return 0
 

@@ -63,6 +63,8 @@ def snapshot(sfd: str, vrf: str, manifest: str, out: Path) -> None:
         raise RuntimeError(f"track {manifest} exit {res.returncode}: {res.stderr.strip()[-800:]}")
     vpk = out / "game/citadel/pak01_dir.vpk"
     listing = subprocess.run([vrf, "--input", str(vpk), "--vpk_list"], capture_output=True, text=True)
+    if listing.returncode or not listing.stdout.strip():
+        raise RuntimeError("Empty VPK listing; refusing to publish a false diff")
     (out / patches.PAK_LIST).write_text(listing.stdout, "utf-8")
     subprocess.run([vrf, "--input", str(vpk), "--output", str(out / "game/citadel/pak01_dir"), "--vpk_decompile",
                     "--vpk_extensions", "vdata_c", "--vpk_filepath", "scripts/"], capture_output=True, text=True)
@@ -95,6 +97,8 @@ def commit_tree(repo: Path, tree: Path, message: str) -> str:
 def previous_manifest(index: dict) -> str | None:
     """The newest build we know: our own last one, else SteamDB's latest commit."""
     newest = max(index.get("builds", []), key=lambda b: b["time"], default={})
+    if newest.get("depotManifest"):
+        return newest["depotManifest"]
     if newest.get("manifest"):
         return newest["manifest"]
     if not (patches.REPO / ".git").exists():

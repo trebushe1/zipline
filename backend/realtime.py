@@ -40,15 +40,17 @@ class Realtime:
         """Replaces /live/latest with the given messages (newest first)."""
         await self.put(client, "live/latest", {"updatedAt": int(time.time() * 1000), "messages": messages[:LATEST]})
 
-    async def put(self, client: httpx.AsyncClient, path: str, data) -> None:
+    async def put(self, client: httpx.AsyncClient, path: str, data) -> bool:
         try:
             resp = await client.put(f"{config.FIREBASE_DB_URL}/{path}.json",
                                     headers={"Authorization": f"Bearer {await self._token()}"},
                                     json=data, timeout=30)
             if resp.status_code != 200:
                 log.error("firebase put %s failed: %s %s", path, resp.status_code, resp.text[:200])
+            return resp.status_code == 200
         except Exception:
             log.exception("firebase put %s failed", path)
+            return False
 
     async def get(self, client: httpx.AsyncClient, path: str):
         """Reads any path (the service account is not bound by the public read rules)."""

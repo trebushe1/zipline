@@ -9,6 +9,7 @@ announced once. On the first run nothing old is sent: it only sets that mark.
 import asyncio
 import html
 import json
+import os
 import sys
 
 import httpx
@@ -80,6 +81,13 @@ async def add_media(index: dict) -> None:
                 print(f"added media to the alert of build {entry['build']}")
 
 
+def write_index(path, index):
+    # The live publisher may be reading the same index on another process.
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(index, ensure_ascii=False, indent=1) + "\n", "utf-8")
+    os.replace(tmp, path)
+
+
 async def main() -> int:
     index_path = OUT / "index.json"
     index = json.loads(index_path.read_text("utf-8"))
@@ -89,7 +97,7 @@ async def main() -> int:
     if "--media" in sys.argv:
         if telegram.enabled():
             await add_media(index)
-        index_path.write_text(json.dumps(index, ensure_ascii=False, indent=1) + "\n", "utf-8")
+        write_index(index_path, index)
         return 0
     newest = max(b["time"] for b in builds)
     mark = index.get("notifiedUpTo")
@@ -106,7 +114,7 @@ async def main() -> int:
                     entry["alert"] = {"id": message_id, "media": bool(entry.get("media"))}
                     print(f"announced build {entry['build']}")
                 index["notifiedUpTo"] = entry["time"]
-    index_path.write_text(json.dumps(index, ensure_ascii=False, indent=1) + "\n", "utf-8")
+    write_index(index_path, index)
     return 0
 
 

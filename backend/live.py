@@ -129,15 +129,15 @@ async def main() -> None:
     log.info("live collector started: fast=%ss search=%ss telegram=%s firebase=%s",
              config.FAST_SECONDS, config.SEARCH_SECONDS, telegram.enabled(), live_site.enabled)
 
+    # New Deadlock builds: start the patch workflow as soon as Steam's app info changes.
+    steam_task = asyncio.create_task(steam_watch.run(tg, deadline, live_site))
+
     # Reddit runs on its own clock (one request a minute without API keys); its failures stay its own.
     reddit_feed = reddit.Feed(tg)
     await reddit_feed.load(live_site)
     reddit_task = asyncio.create_task(reddit.run(reddit_feed, live_site, deadline))
     # Hero and item stats from deadlock-api.com every few hours, for the «Мета» page and post drafts.
     meta_task = asyncio.create_task(meta.run(tg, live_site, deadline))
-    # New Deadlock builds: start the patch workflow as soon as Steam's app info changes.
-    steam_task = asyncio.create_task(steam_watch.run(tg, deadline))
-
     # Discord online status of the developers, for the dots in the site's developer list.
     with db.session() as conn:
         dev_ids = db.tracked_ids(conn)
@@ -251,6 +251,9 @@ async def main() -> None:
 
     try:
         while time.time() < deadline:
+            if steam_task.done():
+                steam_task.result()
+                break
             started = time.time()
             with db.session() as conn:
                 tracked = set(db.tracked_ids(conn))
