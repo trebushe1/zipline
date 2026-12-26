@@ -70,3 +70,28 @@
 .zip-mark{display:inline-block;flex:none;width:38px;height:46px;margin-inline:7px;background:url("assets/logo-white.png") left top/336% auto no-repeat;filter:brightness(0)}
 .emblem img:not([hidden])+.zip-mark{display:none}
 .feature .zip-mark,[data-theme="dark"] .zip-mark{filter:none}
+.feature{cursor:pointer}
+.feature .radar-btn{color:#fff;border-color:#94baa5;width:100%;letter-spacing:.03em}
+#radar{width:min(1200px,97vw);max-height:94dvh;background:#101b20;color:#fff4d8;border:1px solid #728982;padding:18px}
+#radar::backdrop{background:#000c}
+#radar header{display:flex;align-items:center;justify-content:space-between}
+#radar h2{margin:8px 0;font-size:clamp(16px,2vw,26px)}
+#radar button{border-color:#ffe8b7;color:#ffe8b7;font-size:18px}
+#radar small,#radar footer{color:#bad0c6;display:block;font-size:13px;margin:6px 0}
+#r-state{padding:10px;background:#1a3335;color:#bbf6d7;font-size:14px}
+.field{display:grid;grid-template-columns:1fr minmax(0,2fr) 1fr;gap:14px}
+#r-map{position:relative;background:#354348 url("assets/radar.png") center/contain no-repeat;aspect-ratio:1;border:1px solid #526468}
+#r-markers{position:absolute;inset:0}
+.pin{position:absolute;width:7.6%;aspect-ratio:1;transform:translate(-50%,-50%);transition:left .26s linear,top .26s linear;border-radius:50%;border:2px solid #ffbd52;background:#53351c;box-shadow:0 2px 6px black}
+.pin.side1{border-color:#7be0ff;background:#183650}
+.pin img{width:100%;height:100%;border-radius:50%;object-fit:cover}
+.lineup{min-width:0;overflow-wrap:anywhere}
+.lineup>strong{display:block;color:#ffbd52;font-size:18px;margin:10px 0}
+.lineup:last-child>strong{color:#7be0ff}
+.member{display:flex;align-items:center;gap:9px;padding:8px 0;border-top:1px solid #354348}
+.member img,#r-log img{width:38px;height:38px;border-radius:50%;object-fit:cover;background:#354348}
+.r-feed{margin-top:12px}
+#r-log{max-height:180px;overflow:auto}
+#r-log>div{padding:5px;border-bottom:1px solid #354348}
+#r-log img{width:24px;height:24px;vertical-align:middle}
+@media(max-width:850px){.field{grid-template-columns:repeat(2,minmax(0,1fr))}.field>div:nth-child(2){grid-area:1/1/2/3}.member{font-size:13px;flex-wrap:wrap}.member img{width:30px;height:30px}#radar{padding:10px}}

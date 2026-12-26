@@ -63,7 +63,7 @@ function card(m,stale){
     <div class="when"><strong>${live&&!stale?'● LIVE':time.format(m.start*1000)}</strong><small>${live?'Старт '+time.format(m.start*1000):!done&&Date.now()>m.start*1000?'Ждём статус':''}</small></div>
     <div class="matchup">${team(0)}<strong>${esc(score)}</strong>${team(1)}</div>
     <div class="event">${safe(m.page)?`<a href="${esc(m.page)}" target="_blank" rel="noopener">${esc(m.event)}</a>`:esc(m.event)}<small>${details}</small></div>
-    <div class="streams">${links(m)}</div></article>`;
+    <div class="streams">${live?'<button class="btn radar-btn">Мини-карта</button>':''}${links(m)}</div></article>`;
 }
 function render(){
   const done=location.hash==='#results';
@@ -97,6 +97,7 @@ function render(){
 function update(value){
   if(!value?.matches?.length||!value.updated||value.updated<=data?.updated)return;
   data=value;
+  showRadar();
   logos=new Map((value.logos||[]).map(l=>[l.name,l]));
   const prior=$('league').value;
   $('league').replaceChildren(new Option('Все турниры',''));
@@ -107,6 +108,11 @@ function update(value){
 }
 const watch=$('watch');
 $('board').onclick=e=>{
+  const feature=e.target.closest('.feature');
+  if(feature&&!e.target.closest('a')){
+    location.hash='live/'+feature.dataset.room;
+    return;
+  }
   const link=e.target.closest('[data-player]');
   if(!link||e.ctrlKey||e.metaKey)return;
   e.preventDefault();
@@ -129,7 +135,7 @@ $('board').onclick=e=>{
 watch.querySelector('button').onclick=()=>watch.close();
 watch.onclose=()=>{closeChat();watch.querySelector('section').replaceChildren();};
 $('search').oninput=$('league').onchange=render;
-window.addEventListener('hashchange',()=>{$('league').value='';$('search').value='';render();});
+window.addEventListener('hashchange',()=>{showRadar();$('league').value='';$('search').value='';render();});
 render();
 async function connect(){
   const cfg=await fetch('patches/realtime.json').then(r=>r.json());
@@ -221,4 +227,17 @@ function startChat(room){
     }catch{fail();}
   };
   return ()=>{closed=true;stream.close();clearInterval(timer);clearTimeout(timeout);form.onsubmit=null;window.removeEventListener('storage',session);log.replaceChildren();};
+}
+
+let radarModule=null, radarActive=null;
+async function showRadar(){
+  const room=location.hash.match(/^#live\/([a-f0-9]{24})$/)?.[1];
+  if(!room||!data){radarActive?.close();radarActive=null;return;}
+  const match=data.matches.find(m=>m.room===room);
+  if(!match){if(radarActive)radarActive.update(null);return;}
+  if(radarActive?.room===room){radarActive.update(match);return;}
+  radarActive?.close();radarActive=null;
+  radarModule??=import('./radar.js');
+  const mod=await radarModule;
+  if(location.hash==='#live/'+room&&!radarActive?.room)radarActive=mod.openRadar(match);
 }
