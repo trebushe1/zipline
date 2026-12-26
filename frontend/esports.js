@@ -126,6 +126,21 @@ function update(value){
     }
   }
   data=value;
+  // Fetch the shared snapshot before the user opens a live series.
+  if(db)for(const m of data.matches){
+    const game=m.map?.game;
+    if(m.status!=='live'||!game)continue;
+    fetch(db+'/live/objectives/'+game+'.json',{cache:'no-store'}).then(r=>r.json()).then(snap=>{
+      if(!snap?.states||String(snap.game)!==String(game))return;
+      const key='zipline-buildings:'+game,old=JSON.parse(localStorage.getItem(key));
+      const rows=new Map((old?.data||[]).map(r=>[r[0],r]));
+      for(const [id,alive] of Object.entries(snap.states)){
+        const row=rows.get(id);
+        if(typeof alive==='boolean'&&row?.[1]!==false)rows.set(id,[id,alive,row?.[2],row?.[3]]);
+      }
+      localStorage.setItem(key,JSON.stringify({time:Date.now(),data:[...rows.values()]}));
+    }).catch(()=>{});
+  }
   if(watch.open && watch.dataset.channel){
     const onAir=data.matches.find(m=>m.status==='live'&&m.links?.includes(watch.dataset.channel));
     const previous=data.matches.find(m=>m.room===watch.dataset.room);
@@ -277,13 +292,20 @@ function startChat(room){
 let radarModule=null, radarActive=null;
 async function showRadar(){
   const room=location.hash.match(/^#live\/([a-f0-9]{24})$/)?.[1];
-  if(!room||!data){radarActive?.close();radarActive=null;return;}
+  if(!room||!data){
+    if(radarActive){
+      const current=data?.matches.find(m=>m.room===radarActive.room);
+      if(current?.status==='live'){radarActive.hide();radarActive.update(current);}
+      else{radarActive.close();radarActive=null;}
+    }
+    return;
+  }
   const match=data.matches.find(m=>m.room===room);
   if(match&&match.status!=='live'){finishRadar(match);return;}
   if(!match){if(radarActive)radarActive.update(null);return;}
-  if(radarActive?.room===room){radarActive.update(match);return;}
+  if(radarActive?.room===room){radarActive.update(match);radarActive.show();return;}
   radarActive?.close();radarActive=null;
-  radarModule??=import('./radar.js?v=9');
+  radarModule??=import('./radar.js?v=10');
   const mod=await radarModule;
   if(location.hash==='#live/'+room&&!radarActive?.room&&data.matches.find(m=>m.room===room)?.status==='live')radarActive=mod.openRadar(data.matches.find(m=>m.room===room),db);
 }
