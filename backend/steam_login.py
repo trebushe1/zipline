@@ -79,33 +79,53 @@ async def remove(site, client, path):
     response.raise_for_status()
 
 
-WINTER_HEROES = {1,2,3,4,6,7,8,10,11,12,13,15,17,18,19,20,25,27,31,35,50,52}
+STEAM_BASE = 76561197960265728
 
 
-async def publish_collection(site, client, query):
-    """Only a browser holding the preimage of a verified state can edit its own page."""
-    if query.count("&") != 3:
+async def friends(site, client, query):
+    """Private graph. One collector serializes actions, one patch writes both sides."""
+    m = re.fullmatch(r"state=([0-9a-f]{64})&friend=(send|accept|decline|cancel|remove)&target=([1-9][0-9]{0,9})&revision=([0-9a-f]{16})", query)
+    if not m:
         return
-    fields = dict(parse_qsl(query, max_num_fields=4, keep_blank_values=True))
-    secret = fields.get("state", "")
-    if set(fields) != {"state", "awards", "skins", "revision"} or not re.fullmatch("[0-9a-f]{64}", secret):
+    key = hashlib.sha256(m[1].encode()).hexdigest()
+    sessions = await site.get(client, "steamLogin/verified") or {}
+    session = sessions.get(key)
+    now = int(time.time()*1000)
+    if not session or session.get("expires", 0) <= now:
         return
-    if not re.fullmatch("[0-9a-f]{16}", fields["revision"]):
+    me, other = int(session["steam"]) - STEAM_BASE, int(m[3])
+    if not (0 < me < 2**32 and 0 < other < 2**32 and me != other):
         return
-    awards = set(filter(None, fields["awards"].split(",")))
-    skins = {int(n) for n in fields["skins"].split(",") if n}
-    if not awards <= {"globe", "small", "medium", "large"} or not skins <= WINTER_HEROES:
-        return
-    state = hashlib.sha256(secret.encode()).hexdigest()
-    session = await site.get(client, "steamLogin/verified/" + state)
-    if not session or session["expires"] <= time.time()*1000:
-        return
-    account = int(session["steam"]) - 76561197960265728
-    if not 0 < account < 2**32:
-        return
-    await site.put(client, f"live/eventAwards/{account}", {
-        "revision": fields["revision"], "awards": sorted(awards), "skins": sorted(skins)
-    })
+    a, b = f"u{me}", f"u{other}"
+    mine = await site.get(client, "steamLogin/links/" + a) or {}
+    theirs = await site.get(client, "steamLogin/links/" + b) or {}
+    before, after = {
+        "send": (None, "out"), "accept": ("in", "friend"),
+        "decline": ("in", None), "cancel": ("out", None), "remove": ("friend", None)
+    }[m[2]]
+    inverse = {None: None, "out": "in", "in": "out", "friend": "friend"}
+    error = ""
+    if mine.get(b) != before or theirs.get(a) != inverse[before]:
+        error = "changed"
+    elif m[2] == "send" and (len(mine) >= 300 or len(theirs) >= 300 or
+                             list(mine.values()).count("out") >= 30 or
+                             now - session.get("lastInvite", 0) < 5000):
+        error = "limit"
+    updates = {f"verified/{key}/answer": {"revision": m[4], "error": error}}
+    if not error:
+        updates[f"links/{a}/{b}"] = after
+        updates[f"links/{b}/{a}"] = inverse[after]
+        if m[2] == "send":
+            updates[f"verified/{key}/lastInvite"] = now
+        for token, info in sessions.items():
+            steam = info.get("steam")
+            if steam == str(me + STEAM_BASE):
+                updates[f"verified/{token}/friends/{b}"] = after
+            elif steam == str(other + STEAM_BASE):
+                updates[f"verified/{token}/friends/{a}"] = inverse[after]
+    response = await client.patch(config.FIREBASE_DB_URL + "/steamLogin.json",
+        headers={"Authorization": f"Bearer {await site._token()}"}, json=updates, timeout=10)
+    response.raise_for_status()
 
 
 # Standard shop, build 6965. Seasonal items share prices with normal upgrades.
@@ -200,15 +220,16 @@ async def run(site):
                         if "&chat=" in query:
                             await chat.receive(site, client, query)
                             continue
-                        if "&awards=" in query:
-                            await publish_collection(site, client, query)
+                        if "&friend=" in query:
+                            await friends(site, client, query)
                             continue
                         result = await verify(client, query)
                         if result:
                             state, steam = result
                             path = "steamLogin/verified/" + state
                             if not await site.get(client, path):
-                                await site.put(client, path, {"steam": steam, "expires": now+604800000})
+                                links = await site.get(client, f"steamLogin/links/u{int(steam)-STEAM_BASE}")
+                                await site.put(client, path, {"steam": steam, "expires": now+604800000, "friends": links or {}})
                     except (KeyError, ValueError, httpx.HTTPError):
                         log.warning("Invalid Steam assertion or verification unavailable")
                     finally:
