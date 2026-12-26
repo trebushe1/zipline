@@ -83,9 +83,10 @@ WINTER_HEROES = {1,2,3,4,6,7,8,10,11,12,13,15,17,18,19,20,25,27,31,35,50,52}
 
 async def publish_collection(site, client, query):
     """Only a browser holding the preimage of a verified state can edit its own page."""
-    if query.count("&") != 3:
+    if query.count("&") not in (3, 4):
         return
-    fields = dict(parse_qsl(query, max_num_fields=4, keep_blank_values=True))
+    fields = dict(parse_qsl(query, max_num_fields=5, keep_blank_values=True))
+    room = fields.pop("room", None)
     secret = fields.get("state", "")
     if set(fields) != {"state", "awards", "skins", "revision"} or not re.fullmatch("[0-9a-f]{64}", secret):
         return
@@ -95,6 +96,13 @@ async def publish_collection(site, client, query):
     skins = {int(n) for n in fields["skins"].split(",") if n}
     if not awards <= {"globe", "small", "medium", "large"} or not skins <= WINTER_HEROES:
         return
+    if room is not None:
+        if not re.fullmatch(r"(jade|wine|ink):[0-9]{1,5}:[a-z,-]{7,32}", room):
+            return
+        slots = room.split(":")[2].split(",")
+        shown = [key for key in slots if key != "-"]
+        if len(slots) != 4 or len(shown) != len(set(shown)) or not set(shown) <= awards:
+            return
     state = hashlib.sha256(secret.encode()).hexdigest()
     session = await site.get(client, "steamLogin/verified/" + state)
     if not session or session["expires"] <= time.time()*1000:
@@ -103,7 +111,8 @@ async def publish_collection(site, client, query):
     if not 0 < account < 2**32:
         return
     await site.put(client, f"live/eventAwards/{account}", {
-        "revision": fields["revision"], "awards": sorted(awards), "skins": sorted(skins)
+        "revision": fields["revision"], "awards": sorted(awards), "skins": sorted(skins),
+        **({"room": room} if room else {})
     })
 
 

@@ -4,7 +4,7 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 
-function prepare(root) {
+export function prepare(root) {
   const materials = new Set();
   root.traverse(obj => {
     if (obj.isMesh) for (const mat of [].concat(obj.material)) materials.add(mat);
@@ -55,7 +55,7 @@ function prepare(root) {
   return glass;
 }
 
-function dispose(root) {
+export function dispose(root) {
   const textures = new Set();
   root.traverse(obj => {
     obj.geometry?.dispose();

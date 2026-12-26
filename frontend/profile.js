@@ -229,6 +229,8 @@ function badge(id,detail=''){
 }
 async function renderAwards(id,owner,seq){
   const area=$('awards');
+  $('hideout').hidden=true;
+  $('hideout').replaceChildren();
   area.innerHTML='<h2>Зимние события</h2>Загружаем витрину…';
   const winter=matches.filter(m=>m.start_time>=Date.UTC(2024,11,18)/1000 && m.start_time<Date.UTC(2025,0,1)/1000);
   const db=await database();
@@ -267,30 +269,76 @@ async function renderAwards(id,owner,seq){
       <button class="btn">Сохранить публично</button> <output></output></form></details>`:''}`;
   area.onclick=e=>{const b=e.target.closest('[data-prize]');if(b)openReward(b.dataset.prize);};
   const form=area.querySelector('form');
+  const counts=new Map();
+  for(const m of matches) counts.set(m.hero_id,(counts.get(m.hero_id)||0)+1);
+  const favorite=[...counts].sort((a,b)=>b[1]-a[1]).find(([k])=>heroes[k]?.file)?.[0]||6;
+  const room=$('hideout');
+  room.hidden=false;
+  room.innerHTML=`<h2>Личное убежище</h2><button class="btn" id="enter-room">Открыть в 3D →</button><div id="room-stage"></div>`;
+  let layout=col?.room;
+  const enter=$('enter-room');
+  enter.onclick=async()=>{
+    const stage=$('room-stage');
+    enter.disabled=true;
+    stage.textContent='Готовим комнату…';
+    try{
+      const {buildRoom}=await import('./room.js');
+      if(!stage.isConnected || seq!==request)return;
+      const dispose=buildRoom(stage,{id,heroes,favorite,models,rewards,layout,earned,counts,
+        matches:matches.length,wins:pct(matches)[0],name:$('nickname').textContent,
+        viewPrize:openReward,save:form?async next=>{
+          const revision=await publish(models,skins,next);
+          layout=next;
+          return revision;
+        }:null});
+      enter.textContent='Закрыть убежище';
+      const observer=new MutationObserver(()=>{if(!stage.isConnected){dispose();observer.disconnect();}});
+      observer.observe(room,{childList:true});
+      const start=enter.onclick;
+      enter.onclick=()=>{
+        observer.disconnect();dispose();stage.replaceChildren();
+        enter.textContent='Открыть в 3D →';enter.onclick=start;
+      };
+    }catch(err){console.error(err);stage.textContent='Не удалось открыть комнату. Проверьте поддержку WebGL.';}
+    finally{enter.disabled=false;}
+  };
+  if(url.searchParams.get('room')==='1'){enter.click();room.scrollIntoView();}
+  async function publish(awards,chosen,next){
+    const secret=localStorage.getItem(proof);
+    if(!secret || await digest(secret)!==localStorage.getItem(saved))
+      throw Error('Для редактирования выйди и снова войди через Steam.');
+    const revision=random().slice(0,16);
+    const query=new URLSearchParams({state:secret,awards:awards.join(','),skins:chosen.join(','),revision});
+    if(next)query.set('room',next);
+    for(let i=0;i<3;i++){
+      const response=await fetch(db+'inbox/'+random()[0]+'.json',{method:'PUT',body:JSON.stringify(query.toString()),signal:AbortSignal.timeout(9000)});
+      if(response.ok)break;
+      if(i===2)throw Error('Очередь занята. Попробуй снова.');
+    }
+    for(let i=0;i<12;i++){
+      await wait(1200);
+      if((await get(path))?.revision===revision)return revision;
+    }
+    throw Error('Не удалось подтвердить сохранение. Обнови страницу.');
+  }
   if(!form)return;
   form.onsubmit=async e=>{
     e.preventDefault();
     const output=form.querySelector('output'), button=form.querySelector('button');
-    const secret=localStorage.getItem(proof);
-    if(!secret || await digest(secret)!==localStorage.getItem(saved)){
-      output.textContent='Для редактирования выйди и снова войди через Steam.';return;
+    const data=new FormData(form), chosen=data.getAll('awards');
+    let next=layout;
+    if(layout){
+      const [color,h,items]=layout.split(':');
+      const slots=items.split(',').map(k=>chosen.includes(k)?k:'-');
+      for(const k of chosen)if(!models.includes(k)&&slots.includes('-'))slots[slots.indexOf('-')]=k;
+      next=[color,h,slots.join(',')].join(':');
     }
-    const data=new FormData(form), revision=random().slice(0,16);
-    const query=new URLSearchParams({state:secret,awards:data.getAll('awards').join(','),skins:data.getAll('skins').join(','),revision});
     button.disabled=true;output.textContent='Сохраняем…';
     try{
-      const response=await fetch(db+'inbox/'+random()[0]+'.json',{method:'PUT',body:JSON.stringify(query.toString()),signal:AbortSignal.timeout(9000)});
-      if(!response.ok)throw Error();
-      for(let i=0;i<12;i++){
-        await wait(1200);
-        if((await get(path))?.revision===revision){
-          await renderAwards(id,true,seq);
-          area.insertAdjacentHTML('beforeend','<p role="status">Витрина обновлена.</p>');
-          return;
-        }
-      }
-      throw Error();
-    }catch{output.textContent='Не удалось подтвердить сохранение. Обнови страницу и попробуй снова.';}
+      await publish(chosen,data.getAll('skins'),next);
+      await renderAwards(id,true,seq);
+      area.insertAdjacentHTML('beforeend','<p role="status">Витрина обновлена.</p>');
+    }catch(err){output.textContent=err.message;}
     finally{button.disabled=false;}
   };
 }
