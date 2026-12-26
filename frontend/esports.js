@@ -283,7 +283,7 @@ async function showRadar(){
   if(!match){if(radarActive)radarActive.update(null);return;}
   if(radarActive?.room===room){radarActive.update(match);return;}
   radarActive?.close();radarActive=null;
-  radarModule??=import('./radar.js?v=8');
+  radarModule??=import('./radar.js?v=9');
   const mod=await radarModule;
   if(location.hash==='#live/'+room&&!radarActive?.room&&data.matches.find(m=>m.room===room)?.status==='live')radarActive=mod.openRadar(data.matches.find(m=>m.room===room),db);
 }
