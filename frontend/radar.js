@@ -27,7 +27,7 @@ const ref=n=>Number(n)&32767;
 const pct=v=>Math.max(1.5,Math.min(98.5,50+v*50/10752))+'%';
 // The Steam watch list gives a snapshot for listed games. For unlisted
 // broadcasts also read the team objective bits over the spectator feed.
-function structures(root,game){
+function structures(root,game,db){
   const api='https://api.deadlock-api.com/v1/matches';
   const slots=[
     [1,22,57,'Guardian','♜'],[3,50,59,'Guardian','♜'],[4,78,57,'Guardian','♜'],
@@ -40,6 +40,14 @@ function structures(root,game){
   root.prepend(layer);root.after(legend);
   let closed=false,retry,attempt=0;const confirmed=new Set();
   const nodes=new Map(),broken=new Set(),pending=[];
+  const storageKey='zipline-buildings:'+game;
+  let shared;
+  function persist(){
+    try{
+      const data=[...confirmed].map(k=>[k,!broken.has(k),nodes.get(k)?.style.left,nodes.get(k)?.style.top]);
+      localStorage.setItem(storageKey,JSON.stringify({time:Date.now(),data}));
+    }catch{}
+  }
   const sides=['Hidden King','Archmother'],colors=['#ffbd52','#7be0ff'];
   function summary(){
     legend.textContent='♜ Guardian　◆ Walker　✦ Святилище　× Разрушено'+
@@ -50,6 +58,7 @@ function structures(root,game){
     const slot=slots.find(s=>s[0]===bit);
     if(!slot||![0,1].includes(side))return;
     const id=side+':'+bit;
+    const changed=alive!==null&&(!confirmed.has(id)||(!alive&&!broken.has(id)));
     if(alive!==null&&!confirmed.has(id)){confirmed.add(id);summary();}
     if(alive===false)broken.add(id);
     if(broken.has(id))alive=false;
@@ -67,7 +76,7 @@ function structures(root,game){
     node.style.color=alive?colors[side]:'#b2b9bc';
     node.style.borderStyle=alive?'solid':'dashed';
     node.style.opacity=alive===null?'.6':alive?'1':'.85';
-    node.textContent=alive===false?'×':slot[4];
+    node.textContent=alive===false?'×':slot[4];if(changed)persist();
   }
   function apply(side,bits){
     if(!Number.isInteger(bits)||bits<0)return;
@@ -86,6 +95,26 @@ function structures(root,game){
   }
   // Draw the map key immediately. Only telemetry can confirm or cross out a site.
   for(let side=0;side<2;side++)for(const [bit] of slots)mark(side,bit,null);
+  try{
+    const cache=JSON.parse(localStorage.getItem(storageKey));
+    if(cache&&Date.now()-cache.time<14400000)for(const [id,alive,x,y] of cache.data){
+      const n=nodes.get(id);
+      if(!n)continue;
+      if(x&&y){n.style.left=x;n.style.top=y;}
+      mark(...id.split(':').map(Number),alive);
+    }
+  }catch{}
+  if(db){
+    shared=new EventSource(db+'/live/objectives/'+game+'.json');
+    shared.addEventListener('put',e=>{
+      if(closed)return;
+      const snap=JSON.parse(e.data).data;
+      if(!snap||Number(snap.game)!==Number(game))return;
+      for(const [id,alive] of Object.entries(snap.states||{})){
+        if(nodes.has(id)&&typeof alive==='boolean')mark(...id.split(':').map(Number),alive);
+      }
+    });
+  }
   const fields={entity_index:'entity_index',team:'m_iTeamNum',hp:'m_iHealth',cx:'CBodyComponent__m_cellX',cy:'CBodyComponent__m_cellY',vx:'CBodyComponent__m_vecX',vy:'CBodyComponent__m_vecY'};
   const select=Object.entries(fields).map(([k,v])=>'"'+v+'" AS '+k).join(',');
   const sources=['CNPC_TrooperBoss','CNPC_Boss_Tier2','CCitadel_Destroyable_Building'];
@@ -145,7 +174,7 @@ function structures(root,game){
           connect('SELECT tick,'+i+' AS category,entity_index,"m_iTeamNum" AS team,"m_iHealth" AS hp,'+
             (i<2?'"m_iLane" AS lane':'"CBodyComponent__m_cellX" AS cx,"CBodyComponent__m_cellY" AS cy')+' FROM '+sources[i]);
         }
-        if(invalid&&sql===maskQuery)connect(teamQuery);
+
         return;
       }
       if(playhead<0||!Number.isFinite(r.tick)||r.tick<=playhead)receive(r);
@@ -154,7 +183,7 @@ function structures(root,game){
     src.onerror=()=>finish(true);
     src.addEventListener('end',()=>finish(false));
   }
-  snapshot();connect(parts.join(' UNION ALL '),true);connect(maskQuery);
+  snapshot();connect(parts.join(' UNION ALL '),true);connect(maskQuery);connect(teamQuery);
   return {
     advance(t){
       playhead=t;
@@ -166,7 +195,7 @@ function structures(root,game){
       const bit=locations.get('0:'+ref(r.victim))??locations.get('1:'+ref(r.victim))??locations.get('2:'+ref(r.victim))??r.mask;
       mark(r.team>=2?r.team-2:r.team,bit,false);
     },
-    close(){closed=true;clearTimeout(retry);for(const id of timers)clearTimeout(id);for(const c of connections)c.close();connections.clear();layer.remove();legend.remove();}
+    close(){closed=true;shared?.close();persist();clearTimeout(retry);for(const id of timers)clearTimeout(id);for(const c of connections)c.close();connections.clear();layer.remove();legend.remove();}
   };
 }
 
@@ -314,7 +343,7 @@ export function openRadar(initial,db){
   function record(r){
     tick=Math.max(tick,r.tick||0);
     if(r.kind===7||r.kind===8){
-      if(r.kind===7)rules=r;
+      if(r.kind===7&&r.tick>=(rules?.tick??0))rules=r;
       if(r.bans?.length||r.excluded?.length)bans=r.bans||r.excluded;
       dirty=true;return;
     }
@@ -330,7 +359,7 @@ export function openRadar(initial,db){
       }
       last=Date.now();dirty=true;return;
     }
-    if(r.kind===1){if(r.hero>0)people.set(r.id,r);dirty=true;return;}
+    if(r.kind===1){if(r.hero>0&&r.tick>=(people.get(r.id)?.tick??0))people.set(r.id,r);dirty=true;return;}
     if(r.kind===3&&!bosses.has(ref(r.victim)))buildings?.destroyed(r);
     if(r.kind===6){bosses.add(r.id);return;}
     if(r.kind===5){
@@ -414,9 +443,30 @@ export function openRadar(initial,db){
     const html=events.map(r=>'<div>'+eventText(r)+'</div>').join('')||'<small>Пока нет событий из игры</small>';
     if(log.innerHTML!==html)log.innerHTML=html;
   }
+  function save(){
+    if(!game||!people.size)return;
+    try{
+      sessionStorage.setItem('zipline-match:'+game,JSON.stringify({
+        saved:Date.now(),tick,rules,bans,samples,events,people:[...people],pawns:[...pawns],latest:[...latest],
+        fallen:[...fallen],bosses:[...bosses]
+      }));
+    }catch{}
+  }
+  function restore(){
+    try{
+      const data=JSON.parse(sessionStorage.getItem('zipline-match:'+game));
+      if(!data||Date.now()-data.saved>14400000)return;
+      tick=data.tick;rules=data.rules;bans=data.bans;samples=data.samples;
+      events.push(...data.events);
+      for(const [target,rows] of [[people,data.people],[pawns,data.pawns],[latest,data.latest],[fallen,data.fallen]]){
+        for(const [k,v] of rows)target.set(k,v);
+      }
+      for(const id of data.bosses)bosses.add(id);
+    }catch{}
+  }
   let retry;
   function stop(){
-    buildings?.close();buildings=null;
+    save();buildings?.close();buildings=null;
     cancelAnimationFrame(frame);packets.clear();tracks.clear();
     cursor=null;head=previousFrame=arrival=0;buffer=128;primed=false;
     clearTimeout(retry);stream?.close();stream=null;map.hidden=true;
@@ -430,6 +480,8 @@ export function openRadar(initial,db){
       stop();status.textContent='Серия больше не отмечена как активная.';
       if(!m)return;
     }
+    if(game&&m.status==='live'&&!m.map?.game&&JSON.stringify(m.scores)===JSON.stringify(match.scores)&&match.map?.game)
+      m={...m,map:match.map};
     match=m;
     el('r-event').textContent=m.event+(m.map?.number?' · Карта '+m.map.number:'')+' · Счёт серии';
     el('r-title').textContent=m.teams[0]+'  '+(m.scores.every(Boolean)?m.scores.join(' : '):' — ')+'  '+m.teams[1];
@@ -443,9 +495,10 @@ export function openRadar(initial,db){
       for(const set of [pawns,people,bosses,pins,fallen,latest])set.clear();
       events.length=0;map.replaceChildren();
       if(game){
+        restore();
         status.textContent='Подключение к наблюдению Valve…';
         const s=new EventSource('https://api.deadlock-api.com/v1/matches/demo/live/query?'+new URLSearchParams({match_id:game,query}));
-        buildings=structures(el('r-map'),game);
+        buildings=structures(el('r-map'),game,db);
         stream=s;frame=requestAnimationFrame(animate);
         s.onmessage=e=>{if(stream===s)enqueue(JSON.parse(e.data));};
         s.addEventListener('status',()=>{if(stream===s)status.textContent='Ждём открытия трансляции Valve…';});
@@ -465,13 +518,15 @@ export function openRadar(initial,db){
       update(base);
     });
   }
+  const checkpoint=setInterval(save,5000);
+  window.addEventListener('pagehide',save);
   const timer=setInterval(draw,250);
   index.then(list=>{if(!dead){heroes=list;dirty=true;}});
   function close(){
-    dead=true;lookup?.close();stop();clearInterval(timer);map.replaceChildren();dialog.onclose=null;dialog.close();
+    dead=true;clearInterval(checkpoint);window.removeEventListener("pagehide",save);lookup?.close();stop();clearInterval(timer);map.replaceChildren();dialog.onclose=null;dialog.close();
   }
   dialog.querySelector('button').onclick=()=>dialog.close();
-  dialog.onclose=()=>{close();location.hash='schedule';};
+  dialog.onclose=()=>{save();if(location.hash==='#live/'+initial.room)location.hash='schedule';};
   dialog.showModal();update(initial);
-  return {room:initial.room,update,close};
+  return {room:initial.room,update,close,hide(){if(dialog.open)dialog.close();},show(){if(!dead&&!dialog.open)dialog.showModal();}};
 }
