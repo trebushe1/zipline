@@ -3,6 +3,11 @@ name: Live collector
 # One long run polls Discord every few seconds for ~5h45m, then starts its own
 # successor. The ten-minute schedule restarts the chain if it ever breaks.
 on:
+  push:
+    branches: [main]
+    paths:
+      - backend/steam_login.py
+      - .github/workflows/live.yml
   workflow_dispatch:
     inputs:
       chain:
@@ -25,7 +30,7 @@ jobs:
     steps:
       - name: Skip if another live run is active
         id: guard
-        if: ${{ !inputs.chain }}
+        if: ${{ !inputs.chain && github.event_name != 'push' }}
         run: |
           others=$(gh run list -R "$GITHUB_REPOSITORY" --workflow live.yml --status in_progress \
             --json databaseId --jq "[.[] | select(.databaseId < ${{ github.run_id }})] | length")
@@ -38,6 +43,16 @@ jobs:
         if: steps.guard.outputs.skip != 'true'
         with:
           python-version: "3.12"
+
+      - name: Replace the old collector after a Steam service update
+        if: github.event_name == 'push'
+        run: |
+          set -euo pipefail
+          gh run list -R "$GITHUB_REPOSITORY" --workflow live.yml --status in_progress \
+            --json databaseId --jq ".[] | select(.databaseId < $GITHUB_RUN_ID) | .databaseId" |
+          while read -r old; do
+            gh run cancel "$old" -R "$GITHUB_REPOSITORY"
+          done
 
       - name: Run live collector
         if: steps.guard.outputs.skip != 'true'
