@@ -87,6 +87,8 @@
 #inventory img{width:100%;height:100%;object-fit:contain}
 #inventory footer{font:600 13px/1.3 system-ui}
 .case-icon{box-sizing:border-box;aspect-ratio:1;object-fit:contain;border:2px solid;border-radius:12%;display:block}
+#winter #w-all{margin-top:16px}
+#winter #w-all[hidden],#winter .w-card[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -147,6 +149,7 @@
       <p>Это фанатская коллекция Zipline. Предметы не влияют на матчи и не имеют денежной стоимости.</p>
     </details>
     <div class="w-label">✦　Альбом　✦</div><div id="w-book"></div>
+    <div class="w-tools"><button type="button" id="w-all" aria-controls="w-book" aria-expanded="false" hidden>Посмотреть всё</button></div>
     <p id="w-save"></p>
   </div>
 </details>
@@ -365,6 +368,20 @@ function save(){
   try{localStorage.setItem(storeKey(owner),JSON.stringify(state));storageOK=true}
   catch{storageOK=false}
 }
+const moreItems=el('w-all');
+let expanded=false;
+function foldAlbum(){
+  const columns=Math.max(1,getComputedStyle(book).gridTemplateColumns.split(' ').length);
+  moreItems.hidden=!owner||book.children.length<=2*columns;
+  moreItems.textContent=expanded?'Свернуть':'Посмотреть всё';
+  moreItems.setAttribute('aria-expanded',String(expanded));
+  Array.from(book.children).forEach((card,i)=>{card.hidden=!expanded&&i>=columns*2});
+}
+moreItems.onclick=()=>{
+  expanded=!expanded;foldAlbum();
+  if(!expanded)book.scrollIntoView({block:'start'});
+};
+new ResizeObserver(foldAlbum).observe(book);
 function display(){
   const n=state.counts.filter(Boolean).length,d=extras(state.counts);
   el('w-progress').textContent=n+' / '+items.length;
@@ -376,6 +393,7 @@ function display(){
     return `<button type="button" class="w-card ${!own?'w-locked':b.tier===3?'w-gold':''}" style="--tone:${b.tone}" data-reward="${i}" aria-pressed="${state.pin===i}" ${own&&!busy?'':'disabled'} title="${own?(state.pin===i?'Снять с профиля':'Закрепить у ника'):'Пока не получен'}">
       ${art(i)}<b>${b.name}</b><small>${b.buff}</small><em>${b.level}</em><i>${count>1?'×'+count:own?'✓':''}</i></button>`;
   }).join('');
+  foldAlbum();
   const chosen=items[state.pin];
   medal.innerHTML=chosen?art(state.pin):'';
   medal.title=chosen?chosen.name+' '+chosen.buff:'';
@@ -457,6 +475,7 @@ function sync(){
   const user=identity();
   if(user&&owner===user)return;
   clearTimeout(recheck);
+  expanded=false;moreItems.hidden=true;
   owner=user;activeSpin++;cancelAnimationFrame(frame);busy=ready=used=false;
   panel.classList.remove('w-spinning');
   panel.hidden=!user&&el('account').textContent.startsWith('SteamID ');
