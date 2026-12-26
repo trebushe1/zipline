@@ -93,6 +93,74 @@ export function openRadar(initial,db){
     el('range').textContent='Преимущество по душам · с '+timeStr(start)+' по '+timeStr(t);
   }
 
+  // Play all spectator events on one 64 Hz clock. Network chunks can contain
+  // several seconds of movement, so retain every sample between UI redraws.
+  const packets=new Map(), tracks=new Map();
+  let cursor=null,head=0,frame=0,previousFrame=0,arrival=0,buffer=128,primed=false;
+  function enqueue(r){
+    if(!Number.isFinite(r.tick)){record(r);return;}
+    const now=performance.now();
+    if(r.tick>head&&arrival){
+      const gap=(now-arrival)*.064;
+      if(gap>64)buffer=Math.min(256,Math.max(buffer,gap+16));
+    }
+    if(r.tick>head){head=r.tick;arrival=now;}
+    if(cursor===null)cursor=r.tick;
+    if(r.tick<=cursor){record(r);return;}
+    if(!packets.has(r.tick))packets.set(r.tick,[]);
+    packets.get(r.tick).push(r);
+    if(r.kind===0){
+      if(!tracks.has(r.id))tracks.set(r.id,[]);
+      const q=tracks.get(r.id);
+      if(!q.length||q[q.length-1].tick<r.tick)q.push(r);
+    }
+    // Bound the backlog in a background tab or on initial catch-up.
+    if(head-cursor>640)advance(head-buffer);
+  }
+  function advance(to){
+    cursor=to;
+    for(const t of [...packets.keys()].filter(t=>t<=to).sort((a,b)=>a-b)){
+      for(const row of packets.get(t))record(row);
+      packets.delete(t);
+    }
+    for(const [id,q] of tracks){
+      while(q.length&&q[0].tick<=to)q.shift();
+      if(!q.length)tracks.delete(id);
+    }
+  }
+  function animate(now){
+    if(dead||!stream)return;
+    frame=requestAnimationFrame(animate);
+    const dt=previousFrame?Math.min(100,now-previousFrame):0;
+    previousFrame=now;
+    if(cursor===null)return;
+    const ahead=head-cursor;
+    if(!primed&&ahead<buffer&&now-arrival<2200)return;
+    primed=true;
+    buffer=Math.max(128,buffer-dt*.002);
+    const speed=Math.max(.82,Math.min(1.25,1+(ahead-buffer)/640));
+    advance(Math.min(head,cursor+dt*.064*speed));
+    for(const [id,p] of people){
+      const pin=pins.get(p.hero),a=latest.get(id);
+      if(!pin||!a)continue;
+      const x=(a.cx-64)*512+a.vx,y=(a.cy-64)*512+a.vy;
+      pin.hidden=!(a.hp>0)||a.tick<=(fallen.get(id)??-1)||!Number.isFinite(x+y);
+      if(pin.hidden)continue;
+      const b=tracks.get(a.id)?.[0];
+      let dx=0,dy=0;
+      if(b&&b.controller===a.controller&&b.hp>0&&b.tick>a.tick&&b.tick-a.tick<=160){
+        const vx=(b.cx-64)*512+b.vx-x,vy=(b.cy-64)*512+b.vy-y;
+        // Never glide across a teleport, a death or a different entity.
+        if(Math.hypot(vx,vy)<Math.min(3200,240+55*(b.tick-a.tick))){
+          const f=Math.max(0,Math.min(1,(cursor-a.tick)/(b.tick-a.tick)));
+          dx=vx*f;dy=vy*f;
+        }
+      }
+      pin.style.left=pct(x+dx);
+      pin.style.top=pct(-y-dy);
+    }
+    if(cursor>=head&&now-arrival>500)primed=false;
+  }
   function record(r){
     tick=Math.max(tick,r.tick||0);
     if(r.kind===7||r.kind===8){
@@ -159,14 +227,12 @@ export function openRadar(initial,db){
       lineup[side].push({p,h,pawn});
       let pin=pins.get(p.hero);
       if(!pin){
-        pin=document.createElement('span');pin.className='pin side'+(match.map?.side==='sapphire'?1-side:side);
+        pin=document.createElement('span');pin.style.transition='none';pin.className='pin side'+(match.map?.side==='sapphire'?1-side:side);
         pin.innerHTML=icon(h);map.append(pin);pins.set(p.hero,pin);
       }
       if(!pin.firstChild&&h.icon)pin.innerHTML=icon(h);
       pin.title=p.name+' · '+h.name+' · '+pawn.hp+' HP';
-      pin.hidden=pawn.hp<=0||![pawn.cx,pawn.cy,pawn.vx,pawn.vy].every(Number.isFinite);
-      pin.style.left=pct((pawn.cx-64)*512+pawn.vx);
-      pin.style.top=pct(-((pawn.cy-64)*512+pawn.vy));
+      if(!pin.style.left)pin.hidden=true;
     }
     if(last&&!stale&&stream&&seen.size){
       map.hidden=false;
@@ -199,6 +265,8 @@ export function openRadar(initial,db){
   }
   let retry;
   function stop(){
+    cancelAnimationFrame(frame);packets.clear();tracks.clear();
+    cursor=null;head=previousFrame=arrival=0;buffer=128;primed=false;
     clearTimeout(retry);stream?.close();stream=null;map.hidden=true;
   }
   let discovered=null,base=initial;
@@ -225,8 +293,8 @@ export function openRadar(initial,db){
       if(game){
         status.textContent='Подключение к наблюдению Valve…';
         const s=new EventSource('https://api.deadlock-api.com/v1/matches/demo/live/query?'+new URLSearchParams({match_id:game,query}));
-        stream=s;
-        s.onmessage=e=>{if(stream===s)record(JSON.parse(e.data));};
+        stream=s;frame=requestAnimationFrame(animate);
+        s.onmessage=e=>{if(stream===s)enqueue(JSON.parse(e.data));};
         s.addEventListener('status',()=>{if(stream===s)status.textContent='Ждём открытия трансляции Valve…';});
         const finish=()=>{if(stream===s){stop();status.textContent='Поток Valve недоступен или завершён. Показаны последние данные.';}};
         s.addEventListener('end',finish);s.onerror=()=>{if(stream!==s)return;finish();retry=setTimeout(()=>{if(!dead&&game&&match.status==="live"){game=null;update(match);}},60000);};
