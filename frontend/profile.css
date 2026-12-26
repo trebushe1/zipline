@@ -40,3 +40,25 @@
  .actions{margin:0}
  #lookup label{width:100%}
 }
+.winter-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.season{padding:20px;min-width:0}
+.season>small{display:block;color:var(--accent);font-weight:bold;letter-spacing:.08em;margin-bottom:16px}
+#awards p{margin:7px 0 12px;line-height:1.35}
+.winter-row,.skins,.skin,.season fieldset{display:flex;align-items:center;gap:12px}
+.skins,.season fieldset{flex-wrap:wrap}
+.skins:not(:empty){margin-top:14px}
+.prize{color:var(--ink);font:inherit;background:var(--green-wash);border:1px solid var(--line);padding:6px;min-width:124px;cursor:pointer}
+.prize img{display:block;margin:auto;width:110px;height:110px;object-fit:contain}
+.prize b{font-size:12px}
+.prize:hover{border-color:var(--accent)}
+.skin{gap:7px;font-size:14px}
+.skin img{height:38px;width:38px;object-fit:cover;background:var(--hover);border-radius:50%}
+.skin small{display:block;color:var(--muted)}
+.gifts{grid-column:1/-1}
+.season summary{cursor:pointer;font-weight:bold}
+.season fieldset{padding:14px;border:1px solid var(--line);margin:14px 0}
+.season input{accent-color:var(--accent)}
+.season label{cursor:pointer}
+#awards details{margin-top:12px}
+#trophy{max-width:680px}
+@media(max-width:780px){.winter-grid{grid-template-columns:1fr}.season{padding:14px}.winter-row{flex-wrap:wrap}}

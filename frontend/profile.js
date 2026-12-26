@@ -32,6 +32,8 @@ const ns = 'http://specs.openid.net/auth/2.0';
 const url = new URL(location.href);
 const page = url.origin + url.pathname;
 const saved = 'zipline.steam';
+const proof = 'zipline.proof';
+const digest = async secret => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(secret))),b=>b.toString(16).padStart(2,'0')).join('');
 const pending = 'zipline.pending';
 const message = text => $('notice').textContent = text;
 const random = () => Array.from(crypto.getRandomValues(new Uint8Array(32)), b=>b.toString(16).padStart(2,'0')).join('');
@@ -50,7 +52,9 @@ $('signin').onclick = async () => {
   try {
     const db = await database();
     if (!(await get(db+'verified/status.json'))?.expires) throw Error();
-    const state = random();
+    const secret = random();
+    const state = await digest(secret);
+    sessionStorage.setItem(proof,secret);
     sessionStorage.setItem(pending,state);
     const select = ns+'/identifier_select';
     location.assign(endpoint+'?'+new URLSearchParams({
@@ -61,6 +65,7 @@ $('signin').onclick = async () => {
 };
 $('logout').onclick = () => {
   localStorage.removeItem(saved);
+  localStorage.removeItem(proof);
   sessionStorage.removeItem(pending);
   location.replace(page);
 };
@@ -69,8 +74,9 @@ async function login() {
   const callback = params.has('state') || params.has('openid.mode');
   if (callback) history.replaceState(null,'',page);
   const state = callback ? params.get('state') : localStorage.getItem(saved);
-  if (!callback && !state) {
+  if (!callback && (!state || params.has("player"))) {
     const id = params.get('player');
+    if (state) { $("signin").textContent="Мой профиль"; $("signin").onclick=()=>location.assign(page); }
     if (/^[1-9][0-9]{0,9}$/.test(id) && Number(id)<=4294967295) return load(String(base+BigInt(id)));
     return;
   }
@@ -96,6 +102,10 @@ async function login() {
       throw err;
     });
     if(row?.expires>0 && /^765[0-9]{14}$/.test(row.steam)){
+      if(callback){
+        localStorage.setItem(proof,sessionStorage.getItem(proof)||'');
+        sessionStorage.removeItem(proof);
+      }
       localStorage.setItem(saved,state);
       $('logout').hidden = false;
       $('signin').hidden = true;
@@ -177,6 +187,7 @@ async function load(steam,verified=false){
     matches=list.filter(m=>m.account_id===id).sort((a,b)=>b.start_time-a.start_time);
     selected=0;limit=15;draw();
     $('stats').hidden=false;
+    renderAwards(id,verified,seq).catch(()=>{if(seq===request) $('awards').textContent='Витрина временно недоступна.';});
     message(matches.length?'':'История пуста или недоступна в Deadlock API.');
   }catch(err){
     if(seq===request)message(err.message==='429'?'Лимит запросов исчерпан. Повторите позже.':'Не удалось получить историю. Проверьте ID или повторите позже.');
@@ -193,3 +204,93 @@ $('lookup').onsubmit=e=>{
   message('Введите числовой SteamID64 или ID игрока.');
 };
 login().catch(()=>message('Проверка входа недоступна. Повторите попытку позже.'));
+
+const rewards={globe:'Снежный шар',small:'Чашка',medium:'Музыкальная шкатулка',large:'Эльф'};
+const roster=[6,15,11,17,13,1,20,12,4,31,8,52,18,10,50,2,19,3,35,25,7,27];
+const trophy=$('trophy');
+async function openReward(key){
+  if(!Object.hasOwn(rewards,key))return;
+  trophy.innerHTML=`<div class="cmp"><div class="cmp-head"><strong>${rewards[key]}</strong><button class="cmp-close" aria-label="Закрыть">×</button></div>
+    <figure class="cmp-pane"><figcaption>Модель из игры<button class="link-btn" data-glass hidden>Убрать стекло</button><button class="btn" data-png="reward" disabled>Скачать PNG</button></figcaption>
+    <div class="cmp-stage"><canvas data-src="awards/${key}.glb"></canvas><span role="status">Загрузка модели…</span></div></figure></div>`;
+  trophy.querySelector('.cmp-close').onclick=()=>trophy.close();
+  trophy.showModal();
+  const status=trophy.querySelector('[role=status]');
+  try{
+    const {mount}=await import('./patch-viewer.js');
+    if(trophy.open && status.isConnected)mount(trophy,key,message);
+  }catch{status.textContent='Не удалось открыть 3D. Проверьте поддержку WebGL.';}
+}
+function rewardButton(key){
+  return `<button class="prize" data-prize="${key}"><img src="awards/${key}.png" alt=""><b>${rewards[key]} ↗ 3D</b></button>`;
+}
+function badge(id,detail=''){
+  return `<span class="skin">${hero(id)}<small>${detail}</small></div></span>`;
+}
+async function renderAwards(id,owner,seq){
+  const area=$('awards');
+  area.innerHTML='<h2>Зимние события</h2>Загружаем витрину…';
+  const winter=matches.filter(m=>m.start_time>=Date.UTC(2024,11,18)/1000 && m.start_time<Date.UTC(2025,0,1)/1000);
+  const db=await database();
+  const path=db.replace(/steamLogin\/$/,'live/eventAwards/')+id+'.json';
+  const [col,events]=await Promise.all([
+    get(path).then(v=>v||{}).catch(()=>null),
+    get('https://api.deadlock-api.com/v1/matches/metadata?account_ids='+id+'&only_filtered_players=true&min_unix_timestamp=1764547200&max_unix_timestamp=1769904000&extra_player_columns=earned_holiday_award_2025&limit=1000').catch(()=>null)
+  ]);
+  if(seq!==request)return;
+  const earned=new Map();
+  for(const match of events||[])for(const p of match.players||[]){
+    if(p.account_id===id && p.earned_holiday_award_2025===true)earned.set(p.hero_id,Number(match.match_id));
+  }
+  const skins=roster.filter(k=>col?.skins?.includes(k));
+  const models=Object.keys(rewards).filter(k=>col?.awards?.includes(k));
+  const gift=models.filter(k=>k!=='globe');
+  const played=[...new Set(winter.map(m=>m.hero_id))];
+  const hasGlobe=models.includes('globe');
+  area.innerHTML=`<h2>Зимние события</h2><div class="winter-grid">
+    <article class="panel season"><small>ЗИМА 2024 · ${hasGlobe||skins.length?'ОТМЕТИЛ ИГРОК':'ИСТОРИЯ МАТЧЕЙ'}</small>
+    <div class="winter-row">${hasGlobe||winter.length||skins.length?rewardButton('globe'):''}
+    <div><b>${hasGlobe?'Шар в коллекции':winter.length?'Матчей 18–31 декабря · '+winter.length:'Нет отметки о награде'}</b>
+    ${!hasGlobe && (winter.length||skins.length)?'<p>Шар показан как символ события. Владение не подтверждено.</p>':''}
+    ${skins.length?'<p>Зимние скины по данным игрока</p>':winter.length?'<p>Герои в матчах. Сведения о скинах недоступны.</p>':'<p>Игра не публикует список скинов за 2024 год.</p>'}</div></div>
+    <div class="skins">${(skins.length?skins:played).map(k=>badge(k)).join('')}</div></article>
+    <article class="panel season"><small>ЗИМА 2025 · DEADLOCK API</small>
+    <b>${earned.size?'Героев с наградой · '+earned.size:events?'Нет подтверждённых наград':'История наград недоступна'}</b>
+    <p>Отметки о награде в доступных матчах за декабрь и январь.</p>
+    <div class="skins">${[...earned].map(([k,num])=>badge(k,'Матч #'+num)).join('')}</div></article>
+    ${gift.length?`<article class="panel season gifts"><small>ЗИМА 2026 · ОТМЕТИЛ ИГРОК</small><div class="skins">${gift.map(rewardButton).join('')}</div></article>`:''}</div>
+    ${!col?'<p>Не удалось загрузить отметки игрока.</p>':''}
+    ${owner && col?`<details class="season panel"><summary>Редактировать мою витрину</summary>
+      <p>Отметь свои награды. После сохранения их увидят все посетители профиля. Чтобы убрать отметки, сними флажки и сохрани.</p>
+      <form><fieldset><legend>Зима 2024 · Скины</legend>${roster.map(k=>`<label><input type="checkbox" name="skins" value="${k}" ${skins.includes(k)?'checked':''}>${escape(heroes[k]?.name||k)}</label>`).join('')}</fieldset>
+      <fieldset><legend>Украшения убежища</legend>${Object.keys(rewards).map(k=>`<label><input type="checkbox" name="awards" value="${k}" ${models.includes(k)?'checked':''}>${k==='globe'?'2024':'2026'} · ${rewards[k]}</label>`).join('')}</fieldset>
+      <button class="btn">Сохранить публично</button> <output></output></form></details>`:''}`;
+  area.onclick=e=>{const b=e.target.closest('[data-prize]');if(b)openReward(b.dataset.prize);};
+  const form=area.querySelector('form');
+  if(!form)return;
+  form.onsubmit=async e=>{
+    e.preventDefault();
+    const output=form.querySelector('output'), button=form.querySelector('button');
+    const secret=localStorage.getItem(proof);
+    if(!secret || await digest(secret)!==localStorage.getItem(saved)){
+      output.textContent='Для редактирования выйди и снова войди через Steam.';return;
+    }
+    const data=new FormData(form), revision=random().slice(0,16);
+    const query=new URLSearchParams({state:secret,awards:data.getAll('awards').join(','),skins:data.getAll('skins').join(','),revision});
+    button.disabled=true;output.textContent='Сохраняем…';
+    try{
+      const response=await fetch(db+'inbox/'+random()[0]+'.json',{method:'PUT',body:JSON.stringify(query.toString()),signal:AbortSignal.timeout(9000)});
+      if(!response.ok)throw Error();
+      for(let i=0;i<12;i++){
+        await wait(1200);
+        if((await get(path))?.revision===revision){
+          await renderAwards(id,true,seq);
+          area.insertAdjacentHTML('beforeend','<p role="status">Витрина обновлена.</p>');
+          return;
+        }
+      }
+      throw Error();
+    }catch{output.textContent='Не удалось подтвердить сохранение. Обнови страницу и попробуй снова.';}
+    finally{button.disabled=false;}
+  };
+}

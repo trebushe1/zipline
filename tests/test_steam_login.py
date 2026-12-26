@@ -36,3 +36,18 @@ class SteamLogin(unittest.IsolatedAsyncioTestCase):
             self.assertIsNone(await login.verify(None, urlencode(self.fields | {key:"b"*64})))
         self.fields["openid.response_nonce"] = "2020-01-01T00:00:00Zabc"
         self.assertIsNone(await login.verify(None, urlencode(self.fields)))
+
+    async def test_awards_require_browser_proof_and_use_session_owner(self):
+        from unittest.mock import AsyncMock
+        site = AsyncMock()
+        async def lookup(client, path):
+            if path == "steamLogin/verified/" + login.hashlib.sha256(self.state.encode()).hexdigest():
+                return {"steam":self.steam, "expires":login.time.time()*1000+10000}
+        site.get.side_effect = lookup
+        query = urlencode(dict(state=self.state, awards="small,globe", skins="18,6", revision="b"*16))
+        for bad in (query+"&owner=1", query.replace(self.state, "c"*64), query.replace("small","fake"), query.replace("18","999")):
+            await login.publish_collection(site, None, bad)
+        site.put.assert_not_awaited()
+        await login.publish_collection(site, None, query)
+        site.put.assert_awaited_once_with(None, "live/eventAwards/86745912",
+                                          {"awards":["globe","small"],"skins":[6,18],"revision":"b"*16})

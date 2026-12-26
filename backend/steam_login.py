@@ -1,5 +1,6 @@
 """Verify Steam OpenID assertions for the static profile page. No Steam passwords or API keys."""
 import asyncio
+import hashlib
 import logging
 import re
 import time
@@ -77,6 +78,35 @@ async def remove(site, client, path):
     response.raise_for_status()
 
 
+WINTER_HEROES = {1,2,3,4,6,7,8,10,11,12,13,15,17,18,19,20,25,27,31,35,50,52}
+
+
+async def publish_collection(site, client, query):
+    """Only a browser holding the preimage of a verified state can edit its own page."""
+    if query.count("&") != 3:
+        return
+    fields = dict(parse_qsl(query, max_num_fields=4, keep_blank_values=True))
+    secret = fields.get("state", "")
+    if set(fields) != {"state", "awards", "skins", "revision"} or not re.fullmatch("[0-9a-f]{64}", secret):
+        return
+    if not re.fullmatch("[0-9a-f]{16}", fields["revision"]):
+        return
+    awards = set(filter(None, fields["awards"].split(",")))
+    skins = {int(n) for n in fields["skins"].split(",") if n}
+    if not awards <= {"globe", "small", "medium", "large"} or not skins <= WINTER_HEROES:
+        return
+    state = hashlib.sha256(secret.encode()).hexdigest()
+    session = await site.get(client, "steamLogin/verified/" + state)
+    if not session or session["expires"] <= time.time()*1000:
+        return
+    account = int(session["steam"]) - 76561197960265728
+    if not 0 < account < 2**32:
+        return
+    await site.put(client, f"live/eventAwards/{account}", {
+        "revision": fields["revision"], "awards": sorted(awards), "skins": sorted(skins)
+    })
+
+
 async def run(site):
     async with httpx.AsyncClient() as client:
         try:
@@ -103,6 +133,9 @@ async def run(site):
                     if not query:
                         continue
                     try:
+                        if "&awards=" in query:
+                            await publish_collection(site, client, query)
+                            continue
                         result = await verify(client, query)
                         if result:
                             state, steam = result

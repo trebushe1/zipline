@@ -20,6 +20,12 @@
       document.documentElement.dataset.theme = t || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
     })();
   </script>
+<script type="importmap">
+    { "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    } }
+  </script>
 </head>
 <body>
   <header class="masthead">
@@ -68,6 +74,7 @@
   <div id="stats" hidden>
     <div id="modes" aria-label="Режим игры"></div>
     <section id="metrics" class="panel"></section>
+    <section id="awards"></section>
     <section class="history-grid">
       <div><h2>История матчей</h2><div id="games"></div>
       <button class="btn" id="more">Показать ещё</button></div>
@@ -76,5 +83,6 @@
     <p>Источник — Deadlock API. Учитываются доступные матчи. Если личный результат не указан, учитывается победа команды. Рейтинговые игры выделены по отметкам API.</p>
   </div>
 </main>
+<dialog class="media-dialog" id="trophy"></dialog>
 <script type="module" src="profile.js"></script>
 </body></html>
