@@ -64,7 +64,8 @@
 <dialog id="radar">
 <header><div><small id="r-event"></small><h2 id="r-title"></h2></div><button class="btn" aria-label="Закрыть карту">×</button></header>
 <p id="r-state" role="status"></p>
-<div class="field"><div class="lineup"></div><div><div id="r-map"><div id="r-markers"></div></div>
+<div class="radar-tools"><button id="copy-game" hidden>Скопировать Match ID</button><div id="draft"></div></div>
+<div class="field"><div class="lineup"></div><div><div id="lead" hidden><div id="clock"></div><div id="diff"></div><svg id="trend" viewBox="0 0 480 62" role="img" aria-label="Преимущество по душам с начала наблюдения"></svg><small id="range"></small></div><div id="r-map"><div id="r-markers"></div></div>
 <div class="r-feed"><strong>События матча</strong><div id="r-log"></div></div></div><div class="lineup"></div></div>
 <footer>Составы и выбор героев — Liquipedia · Телеметрия — Deadlock API и Valve. Наблюдение доступно с задержкой.</footer>
 </dialog>

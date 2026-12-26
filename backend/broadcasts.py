@@ -19,7 +19,7 @@ bound={}
 async def inspect(client, entry):
     players={}
     async with client.stream("GET",BASE+"/demo/live/query",params={
-            "broadcast_url":entry["broadcast_url"],"query":SQL},timeout=10) as r:
+            "broadcast_url":entry["broadcast_url"],"query":SQL},timeout=35) as r:
         r.raise_for_status()
         async for line in r.aiter_lines():
             if not line.startswith("data:"):
@@ -69,7 +69,7 @@ async def discover(client,rows,active,names):
             bound.pop(mid,None)
     async def probe(mid):
         try:
-            sides=await asyncio.wait_for(inspect(client,entries[mid]),12)
+            sides=await asyncio.wait_for(inspect(client,entries[mid]),35)
         except Exception as exc:
             log.debug("Probe: %s",type(exc).__name__)
             sides=None
@@ -105,11 +105,15 @@ async def monitor(client,site,deadline):
         return
     names={h["id"]:h["name"] for h in json.loads((config.ROOT/"data/heroes/index.json").read_text())["heroes"]}
     while time.time()<deadline:
+        cycle=time.time()
         try:
             feed=await site.get(client,"live/esports") or {}
             rows=[r for r in feed.get("matches",[]) if r.get("status")=="live" and
-                  (r.get("rosters") or r.get("map",{}).get("picks")) and not r.get("map",{}).get("game")]
+                  (r.get("rosters") or r.get("map",{}).get("picks")) and (not r.get("map",{}).get("game") or r["map"].get("source")=="broadcast")]
             if rows:
+                for r in rows:
+                    if r.get("map",{}).get("source")=="broadcast":
+                        r.pop("map")
                 active=await client.get(BASE+"/active",timeout=8)
                 active.raise_for_status()
                 await discover(client,rows,active.json(),names)
@@ -119,4 +123,4 @@ async def monitor(client,site,deadline):
                         await site.put(client,"live/radar/"+r["room"],dict(updated=int(time.time()),scores=r["scores"],map=info))
         except Exception as exc:
             log.warning("Broadcast lookup: %s",type(exc).__name__)
-        await asyncio.sleep(60)
+        await asyncio.sleep(max(5,60-(time.time()-cycle)))

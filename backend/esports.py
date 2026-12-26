@@ -136,6 +136,12 @@ async def run(client, site, deadline):
                         for field in ("map","rosters"):
                             if field in old:
                                 m.setdefault(field,old[field])
+            radar=await site.get(client,"live/radar") or {}
+            for m in data["matches"]:
+                signal=radar.get(m["room"],{})
+                if (m["status"]=="live" and not m.get("map",{}).get("game")
+                        and signal.get("scores")==m["scores"] and time.time()-signal.get("updated",0)<165):
+                    m["map"]=signal["map"]
             last = data
             if not await site.put(client, PATH, data):
                 raise RuntimeError("esports feed write failed")

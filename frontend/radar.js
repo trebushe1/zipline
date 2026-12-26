@@ -7,7 +7,9 @@ const tables={
   BossKilledEvent:{id:'entity_killer',victim:'entity_killed',mask:'objective_mask_change',team:'objective_team'},
   RejuvStatusEvent:{id:'player_pawn',team:'killing_team'},
   CCitadelItemPickupIdol:{id:'m_hOwnerEntity',actor:'m_hTargetPlayer'},
-  CNPC_MidBoss:{id:'entity_index'}
+  CNPC_MidBoss:{id:'entity_index'},
+  CCitadelGameRulesProxy:{started:'m_pGameRules__m_flGameStartTime',paused:'m_pGameRules__m_nTotalPausedTicks',pauseStart:'m_pGameRules__m_nPauseStartTick',frozen:'m_pGameRules__m_bGamePaused',bans:'m_pGameRules__m_vecBannedHeroes'},
+  BannedHeroesEvent:{excluded:'banned_hero_ids'}
 };
 const cols=[...new Set(Object.values(tables).flatMap(t=>Object.keys(t)))];
 export const query=Object.entries(tables).map(([table,fields],n)=>{
@@ -34,7 +36,51 @@ export function openRadar(initial,db){
     const p=player(id);
     return p?icon(hero(p.hero))+' '+esc(p.name||hero(p.hero)?.name):'';
   }
+  let rules, tick=0, bans=[], samples=[], rendered=-1;
+  const copy=el('copy-game');
+  copy.onclick=async()=>{
+    try{await navigator.clipboard.writeText(String(game));copy.textContent='Скопировано ✓';}
+    catch{window.prompt('Номер игры',String(game));}
+    setTimeout(()=>{if(!dead)copy.textContent='Копировать ID · '+game;},1500);
+  };
+  const timeStr=t=>Math.floor(t/60)+':'+String(t%60).padStart(2,'0');
+  function seconds(t){
+    if(!rules?.started)return null;
+    const end=rules.frozen&&rules.pausestart?Math.min(t,rules.pausestart):t;
+    return Math.max(0,Math.floor((end-(rules.paused||0))/64-rules.started));
+  }
+  function scoreboard(lineup){
+    const teams=match.map?.side==='sapphire'?[lineup[1],lineup[0]]:lineup;
+    const labels=match.map?.side?match.teams:['Янтарь','Сапфир'];
+    const pics=teams.map((rows,i)=>rows.length?rows.map(r=>r.h):(match.map?.picks?.[i]||[]).map(n=>heroes.find(h=>key(h.name)===key(n))));
+    const faces=list=>list.map(h=>'<span title="'+esc(h?.name)+'">'+icon(h)+'</span>').join('');
+    const draft=pics.some(p=>p.length)?'<div>Пики '+faces(pics[0])+' <em>·</em> '+faces(pics[1])+'</div>':'';
+    const html=draft+(bans.length?'<div class="bans">Баны '+faces(bans.map(hero))+'</div>':'');
+    if(el('draft').innerHTML!==html)el('draft').innerHTML=html;
+    const t=seconds(tick);
+    if(teams.some(side=>side.length!==6))return;
+    el('lead').hidden=false;
+    const sum=k=>teams.map(side=>side.reduce((v,r)=>v+Number(r.p[k]||0),0));
+    const [a,b]=sum('kills'),[l,r]=sum('souls'),delta=l-r;
+    el('clock').innerHTML='<b>'+a+'</b><strong>'+(t===null?'—':timeStr(t))+(rules?.frozen?' · Пауза':'')+'</strong><b>'+b+'</b>';
+    el('diff').textContent=delta?labels[delta>0?0:1]+'  +'+Math.abs(delta).toLocaleString('ru-RU')+' душ':'Равенство по душам';
+    if(t===null||t===rendered)return;
+    rendered=t;
+    if(!samples.length||t>samples.at(-1)[0])samples.push([t,delta]);
+    const start=samples[0][0],max=Math.max(500,...samples.map(p=>Math.abs(p[1])));
+    const points=samples.map(([s,v])=>[(s-start)*480/Math.max(30,t-start),31-v*29/max]);
+    const d='M0 31 L'+points.map(p=>p.join(' ')).join(' L')+' V31 Z';
+    el('trend').innerHTML='<defs><linearGradient id="split" x2="0" y2="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(0 30.5)"><stop stop-color="#ffbd52"/><stop offset="1" stop-color="#7be0ff"/></linearGradient></defs><path d="'+d+'" fill="url(#split)"/><path d="M0 31H480" stroke="#698086"/>';
+    el('range').textContent='Преимущество по душам · с '+timeStr(start)+' по '+timeStr(t);
+  }
+
   function record(r){
+    tick=Math.max(tick,r.tick||0);
+    if(r.kind===7||r.kind===8){
+      if(r.kind===7)rules=r;
+      if(r.bans?.length||r.excluded?.length)bans=r.bans||r.excluded;
+      dirty=true;return;
+    }
     if(r.kind===0){pawns.set(r.id,r);last=Date.now();dirty=true;return;}
     if(r.kind===1){if(r.hero>0)people.set(r.id,r);dirty=true;return;}
     if(r.kind===6){bosses.add(r.id);return;}
@@ -77,9 +123,10 @@ export function openRadar(initial,db){
       lineup[side].push({p,h,pawn});
       let pin=pins.get(p.hero);
       if(!pin){
-        pin=document.createElement('span');pin.className='pin side'+side;
+        pin=document.createElement('span');pin.className='pin side'+(match.map?.side==='sapphire'?1-side:side);
         pin.innerHTML=icon(h);map.append(pin);pins.set(p.hero,pin);
       }
+      if(!pin.firstChild&&h.icon)pin.innerHTML=icon(h);
       pin.title=p.name+' · '+h.name+' · '+pawn.hp+' HP';
       pin.hidden=pawn.hp<=0||![pawn.cx,pawn.cy,pawn.vx,pawn.vy].every(Number.isFinite);
       pin.style.left=pct((pawn.cx-64)*512+pawn.vx);
@@ -89,6 +136,7 @@ export function openRadar(initial,db){
       map.hidden=false;
       status.textContent='● Наблюдение Valve · '+seen.size+' героев · статистика карты';
     }
+    scoreboard(lineup);
     for(let i=0;i<2;i++){
       const side=match.map?.side==='sapphire'?1-i:i;
       const rows=lineup[side].sort((a,b)=>a.p.id-b.p.id);
@@ -132,7 +180,10 @@ export function openRadar(initial,db){
     dirty=true;
     const next=m.status==='live'?m.map?.game:null;
     if(next!==game){
-      stop();game=next;last=0;urn=null;
+      stop();game=next;
+      rules=null;tick=0;bans=[];samples=[];rendered=-1;
+      el('lead').hidden=true;copy.hidden=!game;copy.textContent='Копировать ID · '+game;
+      last=0;urn=null;
       for(const set of [pawns,people,bosses,pins])set.clear();
       events.length=0;map.replaceChildren();
       if(game){
