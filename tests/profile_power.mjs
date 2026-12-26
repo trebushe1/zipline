@@ -27,3 +27,21 @@ for(let i=0;i<30000;i++){
   assert(Math.abs(p+matchup(b,a).percent-100)<1e-8);
   assert(p>=matchup(a.slice(1),b).percent-1e-8);
 }
+import {stack,addCopy} from '../frontend/power.js';
+for(const it of shop){
+  const build=[];
+  for(let n=1;n<=64;n++){
+    addCopy(build,it);
+    assert.equal(build.length,1);
+    assert.equal(build[0].copies,n);
+    assert.equal(build[0].power,it.power*(5+Math.min(5,Math.floor(Math.log2(n))))/5);
+    assert.equal(strength(build).bonus,0);
+  }
+}
+const full=shop.slice(0,12);
+addCopy(full,shop[12]);
+addCopy(full,shop[0]);
+assert.equal(full.length,12);
+assert.equal(full[0].rank,'II');
+assert.equal(stack(item('Fleetfoot'),3).power,18);
+assert.equal(stack(item('Fleetfoot'),4).power,21);

@@ -193,3 +193,18 @@ export function matchup(a,b){
   const percent=Math.max(1,Math.min(99,100/(1+Math.exp(-1.65*x-1.5*x**3))));
   return {left,right,percent};
 }
+
+// Rank is derived from lifetime copies. Partial progress never occupies another slot.
+export function stack(item,copies=1){
+  if(!Number.isSafeInteger(copies)||copies<1)copies=1;
+  const level=Math.min(5,Math.floor(Math.log2(copies)));
+  const basePower=item.basePower??item.power;
+  return {...item,basePower,copies,rank:['I','II','III','IV','V','VI'][level],
+    next:level===5?null:2**(level+1),power:basePower*(5+level)/5};
+}
+export function addCopy(build,item){
+  const i=build.findIndex(it=>it.key===item.key);
+  if(i<0){
+    if(build.length<12)build.push(stack(item));
+  }else build[i]=stack(build[i],(build[i].copies??1)+1);
+}

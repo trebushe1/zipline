@@ -137,6 +137,9 @@
 .build img{width:100%}
 .build button{cursor:pointer}
 @media(max-width:680px){.duo{grid-template-columns:1fr}}
+.gear-slot,.build button{position:relative}
+.rank-mark{position:absolute;right:1px;bottom:1px;padding:1px 4px;border-radius:4px;background:#141812ed;color:#ffe399;font:bold 12px Georgia;pointer-events:none}
+#winter .w-card i{background:#141812ed;border-radius:4px;padding:2px 4px}
 </style>
 </head>
 <body>
@@ -183,7 +186,7 @@
     <div class="odds"><strong>Сила профиля · <span id="power-value"></span></strong><small>База 50 + надетые предметы</small></div>
     <div id="versus"></div>
     <details id="trial"><summary>Сравнить сборки</summary>
-      <p>Примерка не меняет инвентарь. Нажми на предмет, чтобы убрать его. Повторное открытие возвращает реальные сборки.</p>
+      <p>Примерка не меняет инвентарь. Выбери предмет повторно для улучшения, даже при 12 занятых ячейках. Нажатие на значок убирает всю стопку. Ранги II–VI дают +20% базовой силы за ступень при 2, 4, 8, 16 и 32 копиях. Повторное открытие возвращает реальные сборки.</p>
       <div id="trial-score" aria-live="polite"></div>
       <div class="duo"><div id="side0"></div><div id="side1"></div></div>
       <button class="btn" id="trial-fight">Пробный бой</button> <button class="btn" id="trial-reset">Вернуть экипировку</button> <output id="trial-result" aria-live="polite"></output>
@@ -204,7 +207,7 @@
     <p id="w-count"></p>
     <details class="w-info"><summary>Шансы и правила</summary>
       <p>800 душ — 70% · 1 600 — 23% · 3 200 — 6% · 6 400 — 1%. Внутри тира шансы равны. Только стандартный магазин.</p>
-      <p>Открытие доступно один раз в своём профиле Steam. Обмен повторов временно отключён. Нажми на находку в альбоме, чтобы поставить её рядом с ником или снять.</p>
+      <p>Открытие доступно один раз в своём профиле Steam. Повторы автоматически усиливают предмет в той же ячейке. Ранги I–VI требуют 1, 2, 4, 8, 16 и 32 копии. Каждый ранг сверх первого даёт +20% от базовой силы. Нажми на находку в альбоме, чтобы поставить её рядом с ником или снять.</p>
       <p>Это фанатская коллекция Zipline. Предметы не влияют на матчи и не имеют денежной стоимости.</p>
     </details>
     <div class="w-label">✦　Альбом　✦</div><div id="w-book"></div>
@@ -242,7 +245,7 @@
 
 <script type="module" src="profile.js?v=friends2"></script>
 <script type="module">
-import {describe,strength,matchup} from "./power.js?v=1";
+import {describe,strength,matchup,stack,addCopy} from "./power.js?v=2";
 // Standard shop snapshot 6965. Keep in sync with CASE_TIERS.
 const catalog=[["upgrade_close_range","Close Quarters","weapon",0],
 ["upgrade_clip_size","Extended Magazine","weapon",0],
@@ -454,13 +457,13 @@ new ResizeObserver(foldAlbum).observe(book);
 function display(){
   const n=state.counts.filter(Boolean).length,d=extras(state.counts);
   el('w-progress').textContent=n+' / '+items.length;
-  el('w-count').textContent='Предметов в альбоме: '+n+' из '+items.length+'　·　Лишних копий: '+d;
+  el('w-count').textContent='Предметов в альбоме: '+n+' из '+items.length+'　·　Объединено повторов: '+d;
   openButton.disabled=busy||!owner||!ready||used;
   openButton.textContent=used?'Кейсов нет · 0':busy?'Открываем…':ready?'Открыть кейс · 1':'Проверяем кейс…';
   book.innerHTML=items.map((b,i)=>{
-    const count=state.counts[i],own=count>0;
+    const count=state.counts[i],own=count>0,boost=stack(b,count);
     return `<button type="button" class="w-card ${!own?'w-locked':b.tier===3?'w-gold':''}" style="--tone:${b.tone}" data-reward="${i}" aria-pressed="${state.pin===i}" ${own&&!busy?'':'disabled'} title="${own?(state.pin===i?'Снять с профиля':'Закрепить у ника'):'Пока не получен'}">
-      ${art(i)}<b>${b.name}</b><small>${b.buff} · +${b.power} силы</small><small>${b.roles.join(" / ")}</small><em>${b.level}</em><i>${count>1?'×'+count:own?'✓':''}</i></button>`;
+      ${art(i)}<b>${b.name}</b><small>${b.buff} · +${fmt(boost.power)} силы</small><small>${b.roles.join(" / ")}</small><em>${b.level}</em><i>${own?boost.rank+' · '+count+(boost.next?'/'+boost.next:''):''}</i></button>`;
   }).join('');
   foldAlbum();
   const chosen=items[state.pin];
@@ -498,7 +501,7 @@ function prize(row){
   return items.findIndex(b=>b.key===row.item);
 }
 const chest=el('chest'),tab=el('chest-tab'),gear=el('inventory'),grid=el('chest-grid');
-let reward=-1,position=0,picked=false,moving=false,dragSource=null;
+let copies=1,reward=-1,position=0,picked=false,moving=false,dragSource=null;
 function toggleChest(show){
   if(show)panel.open=false;
   chest.hidden=!show;tab.setAttribute('aria-pressed',String(show));
@@ -508,8 +511,14 @@ tab.onclick=()=>{toggleChest(chest.hidden);if(!chest.hidden)gear.scrollIntoView(
 el('modes').addEventListener('click',()=>toggleChest(false));
 const fmt=n=>Number(n.toFixed(1)).toLocaleString('ru');
 let mine=[],theirs=[],rival=false,trial=[[],[]];
+function badge(item){
+  return '<span class="rank-mark">'+(item.rank||'I')+'</span>';
+}
+function progress(item){
+  return item.rank?' · Ранг '+item.rank+' · '+item.copies+(item.next?' / '+item.next:' · максимум'):'';
+}
 function describePower(item){
-  return '+'+item.power+' силы · '+item.roles.join(', ')+(item.counters.length?' · Против: '+item.counters.join(', '):'');
+  return '+'+fmt(item.power)+' силы'+progress(item)+' · '+item.roles.join(', ')+(item.counters.length?' · Против: '+item.counters.join(', '):'');
 }
 function report(a,b){
   const {left,right,percent}=matchup(a,b);
@@ -536,11 +545,11 @@ function renderTrial(){
     const side=el('side'+i);
     const s=strength(build);
     side.querySelector('output').textContent=build.length+' / 12';
-    side.querySelector('.build').innerHTML=build.map((it,j)=>`<button type="button" data-remove="${j}" aria-label="Убрать ${it.name}" title="${it.name} · ${describePower(it)}">${art(items.indexOf(it))}</button>`).join('')+'<span>·</span>'.repeat(12-build.length);
-    side.querySelector('p').textContent=s.links.length?s.links.join(' / '):'Нет активных связок';
+    side.querySelector('.build').innerHTML=build.map((it,j)=>`<button type="button" data-remove="${j}" aria-label="Убрать ${it.name}" title="${it.name} · ${describePower(it)}">${art(items.findIndex(x=>x.key===it.key))}${badge(it)}</button>`).join('')+'<span>·</span>'.repeat(12-build.length);
+    side.querySelector('p').textContent=[s.links.length?s.links.join(' / '):'Нет активных связок',...build.filter(it=>it.copies>1).map(it=>it.name+progress(it)+' · +'+fmt(it.power)+' силы')].join(' • ');
     const select=side.querySelector('select');
-    select.innerHTML='<option value="">Добавить предмет…</option>'+items.map((it,j)=>`<option value="${j}" ${build.includes(it)?'disabled':''}>${it.name} · +${it.power} · ${it.roles.join(', ')}</option>`).join('');
-    select.disabled=build.length===12;
+    select.innerHTML='<option value="">Добавить предмет…</option>'+items.map((it,j)=>`<option value="${j}" ${build.length>=12&&!build.some(x=>x.key===it.key)?'disabled':''}>${it.name} · +${it.power} · ${it.roles.join(', ')}</option>`).join('');
+    select.disabled=false;
   });
 }
 for(const i of [0,1]){
@@ -548,7 +557,7 @@ for(const i of [0,1]){
   side.innerHTML='<div class="odds"><b>'+(i?'Соперник':'Ваша сборка')+'</b><output></output></div><div class="build"></div><select aria-label="Добавить предмет в сборку '+(i+1)+'"></select><p></p><button class="btn" data-fill>12 легендарных</button> <button class="btn" data-clear>Очистить</button>';
   side.onchange=e=>{
     const item=items[Number(e.target.value)];
-    if(e.target.value!==''&&item&&!trial[i].includes(item)&&trial[i].length<12)trial[i].push(item);
+    if(e.target.value!==''&&item)addCopy(trial[i],item);
     renderTrial();
   };
   side.onclick=e=>{
@@ -571,19 +580,19 @@ async function compareSelf(db,steam,token){
   const row=await json(db+'/live/itemCases/'+(BigInt(session.steam)-76561197960265728n)+'.json');
   if(token!==activeSpin)return;
   const id=prize(row);
-  mine=id>=0&&row.slot>=40&&row.slot<52?[items[id]]:[];
+  mine=id>=0&&row.slot>=40&&row.slot<52?[stack(items[id],row.copies)]:[];
   rival=true;showPower();
 }
 function cells(start,total){
   return Array.from({length:total},(_,i)=>{
     const slot=start+i,active=slot===position&&reward>=0;
-    const label=(start?'Инвентарь ':'Сундук ')+(i+1)+(active?' · '+items[reward].name+' · '+items[reward].buff+' · '+describePower(items[reward]):'');
-    return `<button type="button" class="gear-slot" data-slot="${slot}" aria-label="${label}" title="${label}" aria-pressed="${active&&picked}" draggable="${!!owner&&active&&!moving}" ${!owner||moving?'disabled':''}>${active?art(reward):'·'}</button>`;
+    const label=(start?'Инвентарь ':'Сундук ')+(i+1)+(active?' · '+items[reward].name+' · '+items[reward].buff+' · '+describePower(stack(items[reward],copies)):'');
+    return `<button type="button" class="gear-slot" data-slot="${slot}" aria-label="${label}" title="${label}" aria-pressed="${active&&picked}" draggable="${!!owner&&active&&!moving}" ${!owner||moving?'disabled':''}>${active?art(reward)+badge(stack(items[reward],copies)):'·'}</button>`;
   }).join('');
 }
 function paintGear(message=''){
   const equipped=position>=40&&reward>=0;
-  const build=equipped?[items[reward]]:[];
+  const build=equipped?[stack(items[reward],copies)]:[];
   if(owner)mine=build;else theirs=build;
   showPower();
   gear.innerHTML='<small>Инвентарь</small><section>'+cells(40,12)+'</section><footer role="status"></footer>';
@@ -593,7 +602,8 @@ function paintGear(message=''){
   el('chest-note').textContent=hint||(reward<0?'Здесь появится предмет из кейса.':equipped?'Выбери надетый предмет и нажми на ячейку сундука, чтобы снять его.':items[reward].name+' · Перетащи предмет в инвентарь или нажми на него и выбери ячейку сверху.');
   tab.textContent='Сундук · '+(reward>=0&&!equipped?1:0)+'/40';
 }
-function inventory(id=-1,slot=0,label=''){
+function inventory(id=-1,slot=0,label='',amount=1){
+  copies=stack(items[id]||items[0],amount).copies;
   reward=id;position=Number.isInteger(slot)&&slot>=0&&slot<52?slot:0;
   picked=moving=false;dragSource=null;
   gear.hidden=!/^SteamID 765\d{14}$/.test(el('account').textContent);
@@ -656,15 +666,15 @@ async function publicInventory(token){
     const db=(await json('patches/realtime.json')).realtimeUrl;
     compareSelf(db,steam,token).catch(()=>{});
     const row=await json(db+'/live/itemCases/'+(BigInt(steam)-76561197960265728n)+'.json');
-    if(token===activeSpin)inventory(prize(row),row?.slot);
+    if(token===activeSpin)inventory(prize(row),row?.slot,'',row?.copies);
   }catch{if(token===activeSpin){inventory(-1,0,'Инвентарь недоступен');theirs=null;showPower()}}
 }
 function receive(row){
   const id=prize(row);
   if(id<0)throw Error();
   used=true;ready=false;
-  if(state.claim!==row.claim){state.counts[id]++;state.claim=row.claim;save()}
-  inventory(id,row.slot);
+  state.counts[id]=stack(items[id],row.copies).copies;state.claim=row.claim;save();
+  inventory(id,row.slot,'',row.copies);
   ribbon([3,5,11,id,8,6,14]);slide(3);
   drop.textContent='Стартовый кейс открыт · '+items[id].name+' · '+items[id].buff;
   display();
@@ -785,7 +795,7 @@ async function spin(){
   }
   const id=prize(row),b=items[id],isNew=!state.counts[id];
   used=true;ready=false;
-  state.counts[id]++;state.claim=claim;save();
+  state.counts[id]=stack(items[id],row.copies).copies;state.claim=claim;save();
   chime(195,.11,.08,'triangle');
   const ids=Array.from({length:39},filler);
   ids[33]=id;ribbon(ids);slide(3);
@@ -804,7 +814,7 @@ async function spin(){
     if(t<1){frame=requestAnimationFrame(step);return}
     reel.children[33].classList.add('w-prize');
     busy=false;panel.classList.remove('w-spinning');
-    inventory(id,row.slot);
+    inventory(id,row.slot,'',row.copies);
     drop.style.color=b.tone;
     drop.textContent=(isNew?'Новый предмет':'Повтор')+' · '+b.name+' '+b.buff+' · '+b.level+' · В сундуке';
     const f=[580,740,900,1050][b.tier];

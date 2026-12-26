@@ -11,6 +11,7 @@ from urllib.parse import parse_qsl
 import httpx
 
 from . import config
+from .reward_stack import grant_copy
 
 log = logging.getLogger("zipline.login")
 ENDPOINT = "https://steamcommunity.com/openid/login"
@@ -160,7 +161,7 @@ async def claim_starter(site, client, query):
     path = f"/live/itemCases/{account}.json"
     response = await client.put(config.FIREBASE_DB_URL + path,
         headers={"Authorization": f"Bearer {await site._token()}", "if-match": "null_etag"},
-        json={"item": item, "claim": fields["starter"], "at": int(time.time()*1000)}, timeout=10)
+        json=grant_copy(None, item, fields["starter"], int(time.time()*1000)), timeout=10)
     if response.status_code != 412:
         response.raise_for_status()
 
