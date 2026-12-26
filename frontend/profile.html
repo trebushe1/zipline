@@ -61,7 +61,7 @@
 .w-card svg{width:84px;max-width:100%}.w-card small{color:var(--tone)}.w-card em{font-size:11px;font-style:normal;color:#c1d1c9}
 .w-card i{position:absolute;top:6px;right:8px;color:#ffe1a0;font-style:normal}
 #winter .w-card[aria-pressed=true]{border-color:#ffdb78;box-shadow:inset 0 0 18px #f4cb654a}
-.w-locked svg{filter:grayscale(1);opacity:.28}
+.w-locked svg{opacity:.75} #w-reel>span{text-align:center;line-height:1.05} #w-reel svg{flex-shrink:0}
 .w-gold:after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 35%,#fff5b950,transparent 65%);animation:w-foil 4s infinite;pointer-events:none}
 @keyframes w-foil{0%,40%{transform:translateX(-100%)}90%,100%{transform:translateX(100%)}}
 @media(max-width:820px){.w-head:before,.w-head:after{display:none}#winter>summary{font-size:13px;padding:14px}#w-book{grid-template-columns:repeat(auto-fit,minmax(112px,1fr))}}
@@ -126,7 +126,7 @@
   <summary><span>✦ КЕЙС · SINNER’S SACRIFICE</span><span id="w-progress">Коллекция</span></summary>
   <div class="w-room">
     <div class="w-head"><small>ZIPLINE　✦　ЗИМНЯЯ СЕРИЯ　01</small><h2>Sinner’s Sacrifice</h2>
-      <p>Один стартовый кейс на аккаунт Steam · Одна книга</p></div>
+      <p>Один стартовый кейс на аккаунт Steam · Один предмет</p></div>
     <div class="w-machine"><div class="w-marquee">★　 VII　 ◆　 VII　 ◆　 VII　 ★</div><div class="w-window"><div id="w-reel"></div></div><div class="w-slot"><span>✦</span></div></div>
     <div id="w-drop" role="status" aria-live="polite"></div>
     <div class="w-tools">
@@ -135,9 +135,9 @@
     </div>
     <p id="w-count"></p>
     <details class="w-info"><summary>Шансы и правила</summary>
-      <p>Обычные — 79% · Редкие — 20% · Легендарные — 1%. Внутри каждого уровня все десять книг равновероятны.</p>
+      <p>800 душ — 70% · 1 600 — 23% · 3 200 — 6% · 6 400 — 1%. Внутри тира шансы равны. Только стандартный магазин.</p>
       <p>Открытие доступно один раз в своём профиле Steam. Обмен повторов временно отключён. Нажми на находку в альбоме, чтобы поставить её рядом с ником или снять.</p>
-      <p>Это фанатская коллекция Zipline. Бонусы указаны для коллекции. Они не влияют на матчи и не имеют денежной стоимости.</p>
+      <p>Это фанатская коллекция Zipline. Предметы не влияют на матчи и не имеют денежной стоимости.</p>
     </details>
     <div class="w-label">✦　Альбом　✦</div><div id="w-book"></div>
     <p id="w-save"></p>
@@ -164,45 +164,179 @@
 <dialog class="media-dialog" id="trophy"></dialog>
 <script type="module" src="profile.js"></script>
 <script type="module">
-// Source for the ten stats and three levels: citadel/scripts/misc.vdata.
-// The illustrations and drop rates belong to this fan collection.
-const stats=[
- ['Сила духа','#a46ae8','✧',[2,3,4],''],
- ['Скорострельность','#da4145','ϟ',[1.5,2,2.5],'%'],
- ['Боезапас','#f9b935','▥',[3,5,7],'%'],
- ['Здоровье','#5daa50','✚',[15,20,30],''],
- ['Перезарядка','#527ee3','◷',[.5,.75,1],'%'],
- ['Урон оружия','#e2772f','✹',[3,4,6],'%'],
- ['Защита от пуль','#399f68','◈',[.5,1,1.5],'%'],
- ['Защита от духа','#479be3','☾',[.5,1,1.5],'%'],
- ['Дальность','#ce5fe4','◎',[.5,.75,1],'%'],
- ['Скорость бега','#24b4ab','➤',[.1,.2,.4],' м/с']
-];
-const levels=['Обычная','Редкая','Легендарная'], tones=['#bfd3c4','#9ad9ff','#ffdb78'];
-const books=levels.flatMap((level,tier)=>stats.map(([name,color,symbol,values,unit])=>({
-  name,color,symbol,level,tier,tone:tones[tier],
-  buff:(name==='Перезарядка'?'−':'+')+values[tier].toLocaleString('ru-RU')+unit
-})));
-let seq=0;
+// Standard shop snapshot 6965. Keep in sync with CASE_TIERS.
+const catalog=[["upgrade_close_range","Close Quarters","weapon",0],
+["upgrade_clip_size","Extended Magazine","weapon",0],
+["upgrade_headshot_booster","Headshot Booster","weapon",0],
+["upgrade_high_velocity_mag","High-Velocity Rounds","weapon",0],
+["upgrade_non_player_bonus","Monster Rounds","weapon",0],
+["upgrade_rapid_rounds","Rapid Rounds","weapon",0],
+["upgrade_medic_bullets","Restorative Shot","weapon",0],
+["upgrade_active_reload","Active Reload","weapon",1],
+["upgrade_fleetfoot_boots","Fleetfoot","weapon",1],
+["upgrade_intensifying_clip","Intensifying Magazine","weapon",1],
+["upgrade_kinetic_sash","Kinetic Dash","weapon",1],
+["upgrade_long_range","Long Range","weapon",1],
+["upgrade_melee_charge","Melee Charge","weapon",1],
+["upgrade_crackshot","Mystic Shot","weapon",1],
+["upgrade_pristine_emblem","Opening Rounds","weapon",1],
+["upgrade_rechargingbullets","Recharging Rush","weapon",1],
+["upgrade_slowing_bullets","Slowing Bullets","weapon",1],
+["upgrade_tech_defense_shredders","Spirit Shredder","weapon",1],
+["upgrade_split_shot","Split Shot","weapon",1],
+["upgrade_weapon_backstabber","Stalker","weapon",1],
+["upgrade_blitz_bullets","Swift Striker","weapon",1],
+["upgrade_titan_round","Titanic Magazine","weapon",1],
+["upgrade_headshot_booster2","Weakening Headshot","weapon",1],
+["upgrade_thermal_detonator","Alchemical Fire","weapon",2],
+["upgrade_bulletshredimbue","Ballistic Enchantment","weapon",2],
+["upgrade_berserker","Berserker","weapon",2],
+["upgrade_blood_tribute","Blood Tribute","weapon",2],
+["upgrade_burst_fire","Burst Fire","weapon",2],
+["upgrade_non_player_bonus_sacrifice","Cultist Sacrifice","weapon",2],
+["upgrade_reinforcing_casings","Escalating Resilience","weapon",2],
+["upgrade_express_shot","Express Shot","weapon",2],
+["upgrade_headhunter","Headhunter","weapon",2],
+["upgrade_dps_aura","Heroic Aura","weapon",2],
+["upgrade_hollow_point_rounds","Hollow Point","weapon",2],
+["upgrade_bullet_armor_reduction_aura","Hunter's Aura","weapon",2],
+["upgrade_close_quarter_combat","Point Blank","weapon",2],
+["upgrade_cloaking_device_active","Shadow Weave","weapon",2],
+["upgrade_sharpshooter","Sharpshooter","weapon",2],
+["upgrade_spellslinger_headshots","Spirit Rend","weapon",2],
+["upgrade_chain_lightning","Tesla Bullets","weapon",2],
+["upgrade_toxic_bullets","Toxic Bullets","weapon",2],
+["upgrade_weighted_shots","Weighted Shots","weapon",2],
+["upgrade_aprounds","Armor Piercer","weapon",3],
+["upgrade_capacitor","Capacitor","weapon",3],
+["upgrade_banshee_slugs","Crippling Headshot","weapon",3],
+["upgrade_crushing_fists","Crushing Fists","weapon",3],
+["upgrade_fervor","Frenzy","weapon",3],
+["upgrade_glass_cannon","Glass Cannon","weapon",3],
+["upgrade_critshot","Lucky Shot","weapon",3],
+["upgrade_ricochet","Ricochet","weapon",3],
+["upgrade_proc_silence","Silencer","weapon",3],
+["upgrade_enchanted_holsters","Spellslinger","weapon",3],
+["upgrade_tech_overflow","Spiritual Overflow","weapon",3],
+["upgrade_health","Extra Health","vitality",0],
+["upgrade_endurance","Extra Regen","vitality",0],
+["upgrade_improved_stamina","Extra Stamina","vitality",0],
+["upgrade_grit","Grit","vitality",0],
+["upgrade_health_stimpak","Healing Rite","vitality",0],
+["upgrade_lifestrike_gauntlets","Melee Lifesteal","vitality",0],
+["upgrade_melee_rebuttal","Rebuttal","vitality",0],
+["upgrade_sprint_booster","Sprint Boots","vitality",0],
+["upgrade_regenerating_bullet_shield","Battle Vest","vitality",1],
+["upgrade_vampire","Bullet Lifesteal","vitality",1],
+["upgrade_debuff_reducer","Debuff Reducer","vitality",1],
+["upgrade_magic_shield","Enchanter's Emblem","vitality",1],
+["upgrade_cardio_calibrator","Enduring Speed","vitality",1],
+["upgrade_guardian_ward","Guardian Ward","vitality",1],
+["upgrade_healbane","Healbane","vitality",1],
+["upgrade_healing_booster","Healing Booster","vitality",1],
+["upgrade_vex_barrier","Reactive Barrier","vitality",1],
+["upgrade_restorative_locket","Restorative Locket","vitality",1],
+["upgrade_return_fire","Return Fire","vitality",1],
+["upgrade_health_stealing_magic","Spirit Lifesteal","vitality",1],
+["upgrade_spirit_bubble","Spirit Shielding","vitality",1],
+["upgrade_trophy_collector","Trophy Collector","vitality",1],
+["upgrade_weapon_shielding","Weapon Shielding","vitality",1],
+["upgrade_improved_bullet_armor","Bullet Resilience","vitality",2],
+["upgrade_counterspell","Counterspell","vitality",2],
+["upgrade_reduce_debuff_duration","Dispel Magic","vitality",2],
+["upgrade_chonky","Fortitude","vitality",2],
+["upgrade_fury_trance","Fury Trance","vitality",2],
+["upgrade_health_nova","Healing Nova","vitality",2],
+["upgrade_boxing_glove","Lifestrike","vitality",2],
+["upgrade_rocket_booster","Majestic Leap","vitality",2],
+["upgrade_metal_skin","Metal Skin","vitality",2],
+["upgrade_rescue_beam","Rescue Beam","vitality",2],
+["upgrade_tech_purge","Spirit Resilience","vitality",2],
+["upgrade_superior_stamina","Stamina Mastery","vitality",2],
+["upgrade_static_sweater","Static Sweater","vitality",2],
+["upgrade_veil_walker","Veil Walker","vitality",2],
+["upgrade_warp_stone","Warp Stone","vitality",2],
+["upgrade_cheat_death","Cheat Death","vitality",3],
+["upgrade_colossus","Colossus","vitality",3],
+["upgrade_divine_barrier","Divine Barrier","vitality",3],
+["upgrade_diviners_kevlar","Diviner's Kevlar","vitality",3],
+["upgrade_healbuff","Healing Tempo","vitality",3],
+["upgrade_auto_cleanse","Indomitable","vitality",3],
+["upgrade_infuser","Infuser","vitality",3],
+["upgrade_inhibitor","Inhibitor","vitality",3],
+["upgrade_juggernaut","Juggernaut","vitality",3],
+["upgrade_damage_recycler","Leech","vitality",3],
+["upgrade_phantom_strike","Phantom Strike","vitality",3],
+["upgrade_deflecting_armor","Plated Armor","vitality",3],
+["upgrade_siphon_bullets","Siphon Bullets","vitality",3],
+["upgrade_spellbreaker","Spellbreaker","vitality",3],
+["upgrade_unstoppable","Unstoppable","vitality",3],
+["upgrade_surging_power","Vampiric Burst","vitality",3],
+["upgrade_absorbing_armor","Witchmail","vitality",3],
+["upgrade_extra_charge","Extra Charge","spirit",0],
+["upgrade_improved_spirit","Extra Spirit","spirit",0],
+["upgrade_goose_egg","Golden Goose Egg","spirit",0],
+["upgrade_magic_burst","Mystic Burst","spirit",0],
+["upgrade_magic_reach","Mystic Expansion","spirit",0],
+["upgrade_mystic_regeneration","Mystic Regeneration","spirit",0],
+["upgrade_withering_whip","Rusted Barrel","spirit",0],
+["upgrade_acolytes_glove","Spirit Strike","spirit",0],
+["upgrade_arcane_surge","Arcane Surge","spirit",1],
+["upgrade_bullet_resist_shredder","Bullet Resist Shredder","spirit",1],
+["upgrade_cold_front","Cold Front","spirit",1],
+["upgrade_magic_tempo","Compress Cooldown","spirit",1],
+["upgrade_arcane_extension","Duration Extender","spirit",1],
+["upgrade_soaring_spirit","Improved Spirit","spirit",1],
+["upgrade_magic_slow","Mystic Slow","spirit",1],
+["upgrade_magic_vulnerability","Mystic Vulnerability","spirit",1],
+["upgrade_quick_silver","Quicksilver Reload","spirit",1],
+["upgrade_containment","Slowing Hex","spirit",1],
+["upgrade_spirit_sap","Spirit Sap","spirit",1],
+["upgrade_suppressor","Suppressor","spirit",1],
+["upgrade_rupture","Decay","spirit",2],
+["upgrade_greater_withering_whip","Disarming Hex","spirit",2],
+["upgrade_tech_range","Greater Expansion","spirit",2],
+["upgrade_target_stun","Knockdown","spirit",2],
+["upgrade_resonant_healing","Radiant Regeneration","spirit",2],
+["upgrade_rapid_recharge","Rapid Recharge","spirit",2],
+["upgrade_targeted_silence","Silence Wave","spirit",2],
+["upgrade_spirit_snatch","Spirit Snatch","spirit",2],
+["upgrade_cooldown_reduction","Superior Cooldown","spirit",2],
+["upgrade_imbued_duration_extender","Superior Duration","spirit",2],
+["upgrade_magic_storm","Surge of Power","spirit",2],
+["upgrade_magic_shock","Tankbuster","spirit",2],
+["upgrade_tech_damage_pulse","Torment Pulse","spirit",2],
+["upgrade_arctic_blast","Arctic Blast","spirit",3],
+["upgrade_boundless_spirit","Boundless Spirit","spirit",3],
+["upgrade_glitch","Cursed Relic","spirit",3],
+["upgrade_ability_power_shard","Echo Shard","spirit",3],
+["upgrade_escalating_exposure","Escalating Exposure","spirit",3],
+["upgrade_self_bubble","Ethereal Shift","spirit",3],
+["upgrade_focus_lens","Focus Lens","spirit",3],
+["upgrade_ultimate_burst","Lightning Scroll","spirit",3],
+["upgrade_magic_carpet","Magic Carpet","spirit",3],
+["upgrade_ethereal_bullets","Mercurial Magnum","spirit",3],
+["upgrade_mystic_reverb","Mystic Reverb","spirit",3],
+["upgrade_ability_refresher","Refresher","spirit",3],
+["upgrade_discord","Scourge","spirit",3],
+["upgrade_spirit_burn","Spirit Burn","spirit",3],
+["upgrade_transcendent_cooldown","Transcendent Cooldown","spirit",3],
+["upgrade_aoe_root","Vortex Web","spirit",3]];
+const tones=['#bfd3c4','#9ad9ff','#cd9bff','#ffdb78'];
+const categories={weapon:'Оружие',vitality:'Живучесть',spirit:'Дух'};
+const items=catalog.map(([key,name,slot,tier])=>({key,name,slot,tier,tone:tones[tier],
+ level:['I','II','III','IV'][tier]+' · '+categories[slot],buff:(800<<tier)+' душ'}));
+const groups=tones.map((_,t)=>items.flatMap((b,i)=>b.tier===t?[i]:[]));
 function art(i){
-  const {color:c,symbol,tier}=books[i],k='book'+(++seq),foil=['#dac195','#d5eeff','#ffdf77'][tier];
-  const leaf=tier===2?'<path d="M22 16 31 25 40 14 49 25 58 16 54 30H26Z" fill="#ffda74" stroke="#674423"/>':'';
+  const {name,tone,slot,tier}=items[i];
+  const color={weapon:'#f19c45',vitality:'#82d68a',spirit:'#c497ff'}[slot];
+  const label=name.split(/[- ]/).map(x=>x[0]).join('').slice(0,3).toUpperCase();
   return `<svg viewBox="0 0 120 108" aria-hidden="true">
-  <defs><linearGradient id="${k}" x2="1" y2=".75"><stop stop-color="#fff5c3"/><stop offset=".18" stop-color="${c}"/><stop offset=".64" stop-color="${c}"/><stop offset="1" stop-color="#21132d"/></linearGradient></defs>
-  <g transform="translate(22 3) rotate(-9 39 51)">
-  <path d="M6 13H77V97H7Q0 97 0 90V18Z" fill="#26151d" stroke="${foil}" stroke-width="2"/>
-  <path d="M5 86H74V94H6Q1 90 5 86" fill="#f3d9a1"/><path d="M7 90H74" stroke="#a78655"/>
-  <path d="M52 88V104L59 99 65 104V88" fill="${c}" stroke="#432933"/>
-  <rect x="1" y="6" width="77" height="81" rx="5" fill="url(#${k})" stroke="${foil}" stroke-width="2"/>
-  <path d="M11 7V86H5Q1 86 1 82V11Q1 7 6 7Z" fill="#160d24" opacity=".48"/>
-  <path d="M2 19H11M2 23H11M2 71H11M2 75H11M17 12H72V81H17Z" stroke="${foil}" fill="none" stroke-width="1.5"/>
-  <path d="M17 25 30 12H17ZM72 25 59 12H72ZM17 68 30 81H17ZM72 68 59 81H72Z" fill="${foil}"/>
-  ${tier?'<path d="M44 15 69 47 44 78 19 47Z" fill="none" stroke="'+foil+'" stroke-width="2"/>':''}
-  <circle cx="44" cy="47" r="20" fill="#1b1524" stroke="${foil}" stroke-width="2"/>
-  <circle cx="44" cy="47" r="16.5" stroke="${c}" fill="none"/>
-  <text x="44" y="55" font-size="24" font-family="serif" text-anchor="middle" fill="${foil}">${symbol}</text>
-  <text x="44" y="78" text-anchor="middle" font-family="serif" font-weight="bold" font-size="11" fill="#fff3cf">${['I','II','III'][tier]}</text>
-  <g transform="translate(12 0) scale(.8)">${leaf}</g></g></svg>`;
+  <path d="M60 4 102 23V80L60 104 18 80V23Z" fill="#112625" stroke="${tone}" stroke-width="3"/>
+  <path d="M60 10 96 27V76L60 97 24 76V27Z" fill="${color}" fill-opacity=".19" stroke="${color}"/>
+  <text x="60" y="35" text-anchor="middle" fill="${color}" font-size="20">${{weapon:'✦',vitality:'✚',spirit:'☾'}[slot]}</text>
+  <text x="60" y="65" text-anchor="middle" fill="#fff3d4" font-family="serif" font-size="26">${label}</text>
+  <text x="60" y="85" text-anchor="middle" fill="${tone}" font-size="13">${['I','II','III','IV'][tier]}</text></svg>`;
 }
 function random(n){
   const buf=new Uint32Array(1);
@@ -211,18 +345,19 @@ function random(n){
 }
 function filler(){
   const roll=random(100);
-  return (roll<79?0:roll<99?10:20)+random(10);
+  const group=groups[roll<70?0:roll<93?1:roll<99?2:3];
+  return group[random(group.length)];
 }
 function extras(counts){return counts.reduce((a,v)=>a+Math.max(0,v-1),0)}
 const el=id=>document.getElementById(id);
 const panel=el('winter'),reel=el('w-reel'),book=el('w-book'),drop=el('w-drop');
 const openButton=el('w-open'),sound=el('w-sound'),medal=el('w-medal');
 let owner='',state,busy=false,activeSpin=0,frame=0,audio,silent=false,storageOK=true;
-const storeKey=user=>'zipline:tomes:1:'+user;
+const storeKey=user=>'zipline:items:6965:'+user;
 function read(user){
   let raw;
   try{raw=JSON.parse(localStorage.getItem(storeKey(user)))}catch{storageOK=false}
-  const counts=books.map((_,i)=>Number.isSafeInteger(raw?.counts?.[i])&&raw.counts[i]>0?raw.counts[i]:0);
+  const counts=items.map((_,i)=>Number.isSafeInteger(raw?.counts?.[i])&&raw.counts[i]>0?raw.counts[i]:0);
   return {counts,claim:raw?.claim||'',pin:Number.isInteger(raw?.pin)&&counts[raw.pin]?raw.pin:-1};
 }
 function save(){
@@ -231,23 +366,23 @@ function save(){
 }
 function display(){
   const n=state.counts.filter(Boolean).length,d=extras(state.counts);
-  el('w-progress').textContent=n+' / '+books.length;
-  el('w-count').textContent='Книг в альбоме: '+n+' из 30　·　Лишних копий: '+d;
+  el('w-progress').textContent=n+' / '+items.length;
+  el('w-count').textContent='Предметов в альбоме: '+n+' из '+items.length+'　·　Лишних копий: '+d;
   openButton.disabled=busy||!owner||!ready||used;
   openButton.textContent=used?'Кейсов нет · 0':busy?'Открываем…':ready?'Открыть кейс · 1':'Проверяем кейс…';
-  book.innerHTML=books.map((b,i)=>{
+  book.innerHTML=items.map((b,i)=>{
     const count=state.counts[i],own=count>0;
-    return `<button type="button" class="w-card ${!own?'w-locked':b.tier===2?'w-gold':''}" style="--tone:${b.tone}" data-tome="${i}" aria-pressed="${state.pin===i}" ${own&&!busy?'':'disabled'} title="${own?(state.pin===i?'Снять с профиля':'Закрепить у ника'):'Пока не выпала'}">
+    return `<button type="button" class="w-card ${!own?'w-locked':b.tier===3?'w-gold':''}" style="--tone:${b.tone}" data-tome="${i}" aria-pressed="${state.pin===i}" ${own&&!busy?'':'disabled'} title="${own?(state.pin===i?'Снять с профиля':'Закрепить у ника'):'Пока не получен'}">
       ${art(i)}<b>${b.name}</b><small>${b.buff}</small><em>${b.level}</em><i>${count>1?'×'+count:own?'✓':''}</i></button>`;
   }).join('');
-  const chosen=books[state.pin];
+  const chosen=items[state.pin];
   medal.innerHTML=chosen?art(state.pin):'';
   medal.title=chosen?chosen.name+' '+chosen.buff:'';
   medal.setAttribute('aria-label',medal.title);
-  el('w-save').textContent=storageOK?'Стартовая книга привязана к Steam. Значок и тестовая коллекция сохраняются в этом браузере.':'Стартовая книга привязана к Steam. Локальное сохранение отключено.';
+  el('w-save').textContent=storageOK?'Награда привязана к Steam. Значок сохраняется в этом браузере.':'Награда привязана к Steam. Локальное сохранение отключено.';
 }
 function ribbon(ids){
-  reel.innerHTML=ids.map(i=>`<span style="--tone:${books[i].tone}">${art(i)}${books[i].name}</span>`).join('');
+  reel.innerHTML=ids.map(i=>`<span style="--tone:${items[i].tone}">${art(i)}${items[i].name}</span>`).join('');
 }
 function slide(x){reel.style.transform='translate3d('+(-68-136*x)+'px,0,0)'}
 let ready=false,used=false,recheck;
@@ -270,12 +405,21 @@ async function credentials(user){
   if(session?.steam!==user||!(session.expires>Date.now())||identity()!==user)throw Error();
   return {db,secret,path:db+'/live/starterCases/'+(BigInt(user)-76561197960265728n)+'.json'};
 }
+function prize(row){
+  if(!/^[a-f0-9]{32}$/.test(row?.claim))return -1;
+  return items.findIndex(b=>b.key===row.item);
+}
 function receive(row){
-  if(!Number.isInteger(row?.book)||!books[row.book]||!/^[a-f0-9]{32}$/.test(row.claim))throw Error();
+  const id=prize(row);
+  if(id<0){
+    if(!Number.isInteger(row?.book))throw Error();
+    used=true;ready=false;display();
+    drop.textContent='Стартовый кейс уже открыт в серии книг.';return;
+  }
   used=true;ready=false;
-  if(state.claim!==row.claim){state.counts[row.book]++;state.claim=row.claim;save()}
-  ribbon([3,5,11,row.book,8,6,14]);slide(3);
-  drop.textContent='Стартовый кейс открыт · '+books[row.book].name+' '+books[row.book].buff;
+  if(state.claim!==row.claim){state.counts[id]++;state.claim=row.claim;save()}
+  ribbon([3,5,11,id,8,6,14]);slide(3);
+  drop.textContent='Стартовый кейс открыт · '+items[id].name+' · '+items[id].buff;
   display();
 }
 async function check(user,token){
@@ -285,7 +429,7 @@ async function check(user,token){
     const [row,status]=await Promise.all([json(path),json(db+'/steamLogin/verified/status.json')]);
     if(!valid())return;
     if(row){receive(row);return}
-    if(status?.starter&&status.expires>Date.now()){
+    if(status?.starter==='items-v1'&&status.expires>Date.now()){
       ready=true;display();drop.textContent='Доступен один стартовый кейс';return;
     }
     drop.textContent='Сервер кейсов обновляется. Повторим проверку автоматически.';
@@ -359,7 +503,7 @@ async function spin(){
       if(token!==activeSpin)return;
       row=await json(path);
     }
-    if(!row||!Number.isInteger(row.book)||!books[row.book])throw Error();
+    if(!row||prize(row)<0)throw Error();
     if(token!==activeSpin||user!==identity())return;
     if(row.claim!==claim){busy=false;receive(row);return}
   }catch{
@@ -367,7 +511,7 @@ async function spin(){
     busy=ready=false;display();drop.textContent='Проверяем, удалось ли открыть кейс…';
     recheck=setTimeout(()=>check(user,token),2500);return;
   }
-  const id=row.book,b=books[id],isNew=!state.counts[id];
+  const id=prize(row),b=items[id],isNew=!state.counts[id];
   used=true;ready=false;
   state.counts[id]++;state.claim=claim;save();
   chime(195,.11,.08,'triangle');
@@ -389,10 +533,10 @@ async function spin(){
     reel.children[33].classList.add('w-prize');
     busy=false;panel.classList.remove('w-spinning');
     drop.style.color=b.tone;
-    drop.textContent=(isNew?'Новая книга':'Повтор')+' · '+b.name+' '+b.buff+' · '+b.level;
-    const f=[580,780,1050][b.tier];
+    drop.textContent=(isNew?'Новый предмет':'Повтор')+' · '+b.name+' '+b.buff+' · '+b.level;
+    const f=[580,740,900,1050][b.tier];
     chime(f,.58,.075);chime(f*2.71,.32,.022);chime(f*1.006,.72,.034);
-    if(b.tier===2)chime(f*3.86,1.2,.018);
+    if(b.tier===3)chime(f*3.86,1.2,.018);
     display();
   }
   frame=requestAnimationFrame(step);
@@ -405,7 +549,7 @@ book.onclick=e=>{
   if(!state.counts[id])return;
   state.pin=state.pin===id?-1:id;
   save();display();book.children[id]?.focus({preventScroll:true});
-  drop.style.color='';drop.textContent=state.pin<0?'Значок снят':'У ника · '+books[id].name;
+  drop.style.color='';drop.textContent=state.pin<0?'Значок снят':'У ника · '+items[id].name;
 };
 const watcher=new MutationObserver(sync);
 for(const id of ['account','tagline','logout'])watcher.observe(el(id),{childList:true,subtree:true,attributes:true,attributeFilter:['hidden']});
