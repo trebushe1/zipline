@@ -139,6 +139,8 @@ async def main() -> None:
     await reddit_feed.load(live_site)
     reddit_task = asyncio.create_task(reddit.run(reddit_feed, live_site, deadline))
     # Hero and item stats from deadlock-api.com every few hours, for the «Мета» page and post drafts.
+    from . import esports
+    esports_task = asyncio.create_task(esports.run(tg, live_site, deadline))
     meta_task = asyncio.create_task(meta.run(tg, live_site, deadline))
     # Discord online status of the developers, for the dots in the site's developer list.
     with db.session() as conn:
@@ -314,6 +316,7 @@ async def main() -> None:
         if login_task:
             login_task.cancel()
         meta_task.cancel()
+        esports_task.cancel()
         if presence_task:
             presence_task.cancel()
         if not reddit_task.done() and time.time() < deadline:
