@@ -48,20 +48,28 @@ async function database(){
   if (!cfg.realtimeUrl) throw Error('offline');
   return cfg.realtimeUrl+'/steamLogin/';
 }
-$('signin').onclick = async () => {
+const signin=$('signin');
+const resumeCase='zipline.returnCase';
+function unlockLogin(){
+  signin.disabled=false;
+  signin.textContent='Войти через Steam';
+}
+window.addEventListener('pageshow',e=>{if(e.persisted&&!signin.hidden)unlockLogin()});
+signin.onclick = async () => {
+  if(signin.disabled)return;
+  signin.disabled=true;
+  signin.textContent='Открываем Steam…';
   try {
-    const db = await database();
-    if (!(await get(db+'verified/status.json'))?.expires) throw Error();
-    const secret = random();
-    const state = await digest(secret);
+    const secret=random(),state=await digest(secret);
     sessionStorage.setItem(proof,secret);
     sessionStorage.setItem(pending,state);
-    const select = ns+'/identifier_select';
+    sessionStorage.setItem(resumeCase,$('winter').open?'1':'0');
+    const select=ns+'/identifier_select';
     location.assign(endpoint+'?'+new URLSearchParams({
       'openid.ns':ns,'openid.mode':'checkid_setup','openid.identity':select,'openid.claimed_id':select,
       'openid.realm':new URL('./',page).href,'openid.return_to':page+'?state='+state
     }));
-  } catch { message('Проверка Steam временно недоступна. Можно открыть профиль по ID.'); }
+  } catch { unlockLogin();message('Не удалось начать вход. Проверь доступ к хранилищу браузера.'); }
 };
 $('logout').onclick = () => {
   localStorage.removeItem(saved);
@@ -72,7 +80,11 @@ $('logout').onclick = () => {
 async function login() {
   const params = url.searchParams;
   const callback = params.has('state') || params.has('openid.mode');
-  if (callback) history.replaceState(null,'',page);
+  if (callback) {
+    const back=sessionStorage.getItem(resumeCase)==='1';
+    history.replaceState(null,'',page+(back?'#winter':''));
+    if(back)$('winter').open=true;
+  }
   const state = callback ? params.get('state') : localStorage.getItem(saved);
   if (!callback && (!state || params.has("player"))) {
     const id = params.get('player');
@@ -82,10 +94,13 @@ async function login() {
   }
   if (!/^[a-f0-9]{64}$/.test(state) || (callback && (state !== sessionStorage.getItem(pending) ||
       params.get('openid.mode') !== 'id_res'))) return message('Вход отменён или устарел. Попробуйте снова.');
+  signin.disabled=true;
+  signin.textContent='Проверяем вход…';
   message('Проверяем вход через Steam…');
   const db = await database();
   if (callback) {
-    sessionStorage.removeItem(pending);
+    const secret=sessionStorage.getItem(proof);
+    if(!secret||await digest(secret)!==state)throw Error('session');
     let queued = false;
     const start = parseInt(random()[0],16);
     for(let i=0;i<4;i++){
@@ -95,16 +110,19 @@ async function login() {
     }
     if(!queued) throw Error();
   }
-  for(let i=0;i<(callback?20:1);i++){
-    if(callback) await wait(1200);
+  for(let i=0;i<(callback?30:3);i++){
+    if(callback||i) await wait(1100);
     const row = await get(db+'verified/'+state+'.json').catch(err=>{
-      if(err.message==='401'||err.message==='403') return null;
+      if(err.message==='401'||err.message==='403')return null;
+      if(i<2) return null;
       throw err;
     });
-    if(row?.expires>0 && /^765[0-9]{14}$/.test(row.steam)){
+    if(row?.expires>Date.now() && /^765[0-9]{14}$/.test(row.steam)){
       if(callback){
         localStorage.setItem(proof,sessionStorage.getItem(proof)||'');
         sessionStorage.removeItem(proof);
+        sessionStorage.removeItem(pending);
+        sessionStorage.removeItem(resumeCase);
       }
       localStorage.setItem(saved,state);
       $('logout').hidden = false;
@@ -114,7 +132,6 @@ async function login() {
       return load(row.steam,true);
     }
   }
-  localStorage.removeItem(saved);
   message('Steam не подтвердил вход или сессия истекла. Войдите ещё раз.');
 }
 const modes = ['Все','Рейтинговые','Обычные','Street Brawl','Другие'];
@@ -208,7 +225,9 @@ $('lookup').onsubmit=e=>{
   }
   message('Введите числовой SteamID64 или ID игрока.');
 };
-login().catch(()=>message('Проверка входа недоступна. Повторите попытку позже.'));
+login().catch(()=>message('Проверка Steam недоступна. Вход можно повторить.')).finally(()=>{
+  if(signin.disabled&&!signin.hidden)unlockLogin();
+});
 
 
 function friendId(raw){

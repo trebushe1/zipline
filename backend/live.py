@@ -113,8 +113,9 @@ def publish(last_poll: dict) -> None:
 
 async def main() -> None:
     db.init()
-    static_build.import_archive()
-    collector = LiveCollector()
+    if config.DEVELOPER_TRACKER:
+        static_build.import_archive()
+    collector = LiveCollector() if config.DEVELOPER_TRACKER else None
     tg = httpx.AsyncClient()  # shared by Telegram and Firebase
     live_site = realtime.Realtime()
     from . import steam_login
@@ -152,7 +153,7 @@ async def main() -> None:
         if live_site.enabled:
             await live_site.put(tg, "live/presence", {"updatedAt": now_ms(), "users": state})
 
-    saved = await live_site.get(tg, "live/presence") if live_site.enabled else None
+    saved = await live_site.get(tg, "live/presence") if collector and live_site.enabled else None
     watcher = presence.PresenceWatcher(lambda: dev_ids, presence_changed, (saved or {}).get("users"))
     presence_task = asyncio.create_task(watcher.run_forever()) if config.DISCORD_TOKEN else None
 
@@ -252,7 +253,7 @@ async def main() -> None:
             except Exception as exc:
                 log.warning("channel %s: %s", channel_id, exc)
 
-    if live_site.enabled:
+    if collector and live_site.enabled:
         await live_site.push(tg, static_build.site_messages(realtime.LATEST))
 
     try:
@@ -260,6 +261,9 @@ async def main() -> None:
             if steam_task.done():
                 steam_task.result()
                 break
+            if collector is None:
+                await asyncio.sleep(2)
+                continue
             started = time.time()
             with db.session() as conn:
                 tracked = set(db.tracked_ids(conn))
@@ -334,7 +338,8 @@ async def main() -> None:
             await publish_task
         if unpublished:
             publish({"ok": True, "at": now_ms(), "new": unpublished, "error": None})
-        await collector.client.aclose()
+        if collector:
+            await collector.client.aclose()
         await tg.aclose()
         log.info("live collector stopped")
 

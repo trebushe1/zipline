@@ -82,7 +82,7 @@ def site_messages(limit: int | None = None) -> list[dict]:
     return messages
 
 
-def export(last_poll: dict) -> None:
+def export_developers(last_poll):
     with db.session() as conn:
         authors = [dict(r) for r in conn.execute(
             "SELECT user_id, name, avatar, tracked FROM developers WHERE is_demo=0")]
@@ -94,6 +94,10 @@ def export(last_poll: dict) -> None:
     ARCHIVE.write_text(json.dumps({"lastPoll": last_poll, "developers": authors, "messages": archive_messages},
                                   ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
 
+    return devs, messages
+
+
+def export(last_poll: dict) -> None:
     if SITE.exists():
         shutil.rmtree(SITE)
     shutil.copytree(config.ROOT / "frontend", SITE)
@@ -130,12 +134,17 @@ def export(last_poll: dict) -> None:
         items = json.loads((ITEMS / "index.json").read_text(encoding="utf-8"))["items"]
         inventory = {murmur2(i["key"]): {k:i.get(k) for k in ("name","cost","thumb","icon","tier","slot")} for i in items}
         (SITE / "items" / "radar.json").write_text(json.dumps(inventory), encoding="utf-8")
-    status = {"demo": False, "collector": "live", "ingest": False,
-              "lastPoll": last_poll, "pollSeconds": None,
-              "realtimeUrl": config.FIREBASE_DB_URL or None}
-    (SITE / "data.json").write_text(json.dumps(
-        {"generatedAt": int(time.time() * 1000), "status": status,
-         "developers": devs, "messages": messages}, ensure_ascii=False), encoding="utf-8")
+    if config.DEVELOPER_TRACKER:
+        devs, messages = export_developers(last_poll)
+        status = {"demo": False, "collector": "live", "ingest": False,
+                  "lastPoll": last_poll, "pollSeconds": None,
+                  "realtimeUrl": config.FIREBASE_DB_URL or None}
+        (SITE / "data.json").write_text(json.dumps(
+            {"generatedAt": int(time.time() * 1000), "status": status,
+             "developers": devs, "messages": messages}, ensure_ascii=False), encoding="utf-8")
+    else:
+        shutil.copyfile(SITE / "changes.html", SITE / "index.html")
+        (SITE / "app.js").unlink(missing_ok=True)
     (SITE / ".nojekyll").touch()
 
 
@@ -186,6 +195,9 @@ def bust_cache(page: Path, assets: tuple[str, ...]) -> None:
 
 def main() -> int:
     db.init()
+    if not config.DEVELOPER_TRACKER:
+        export({})
+        return 0
     archive = import_archive()
     if "--no-poll" in sys.argv:
         # Publish what the live collector already stored.

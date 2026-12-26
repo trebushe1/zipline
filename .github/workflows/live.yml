@@ -1,6 +1,6 @@
 name: Live collector
 
-# One long run polls Discord every few seconds for ~5h45m, then starts its own
+# One long run hosts Steam login, patch monitoring and match data for ~5h45m, then starts its own
 # successor. The ten-minute schedule restarts the chain if it ever breaks.
 on:
   push:
@@ -64,7 +64,7 @@ jobs:
         env:
           PUBLISH: "1"
           RUN_SECONDS: "20400"
-          DISCORD_TOKEN: ${{ secrets.DISCORD_TOKEN }}
+          DEVELOPER_TRACKER: "0"
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           FIREBASE_DB_URL: ${{ vars.FIREBASE_DB_URL }}

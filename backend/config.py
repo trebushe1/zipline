@@ -24,7 +24,8 @@ DB_PATH = Path(os.environ.get("ZIPLINE_DB", ROOT / "data" / "zipline.db"))
 # Official Deadlock Discord server.
 DISCORD_GUILD_ID = os.environ.get("DISCORD_GUILD_ID", "1231286446472691825")
 # Token of an account that is a member of the server. Empty = collector disabled.
-DISCORD_TOKEN = os.environ.get("DISCORD_TOKEN", "")
+DEVELOPER_TRACKER = os.environ.get("DEVELOPER_TRACKER") == "1"
+DISCORD_TOKEN = os.environ.get("DISCORD_TOKEN", "") if DEVELOPER_TRACKER else ""
 POLL_SECONDS = int(os.environ.get("POLL_SECONDS", "90"))
 BACKFILL_PAGES = int(os.environ.get("BACKFILL_PAGES", "8"))
 

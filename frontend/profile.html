@@ -171,6 +171,7 @@
       <button class="btn" id="logout" hidden>Выйти</button>
     </div>
   </section>
+  <div id="notice" role="status"></div>
 <section id="power" class="panel" hidden>
     <div class="odds"><strong>Сила профиля · <span id="power-value"></span></strong><small>База 50 + надетые предметы</small></div>
   </section>
@@ -196,7 +197,7 @@
     <p id="w-save"></p>
   </div>
 </details>
-  <div id="notice" role="status"></div>
+
   <form id="lookup">
     <label for="sid">Открыть публичную статистику</label>
     <input required id="sid" maxlength="96" placeholder="SteamID64, ссылка /profiles/ или ID игрока">
@@ -224,7 +225,7 @@
   </div>
 </main>
 
-<script type="module" src="profile.js?v=friends2"></script>
+<script type="module" src="profile.js?v=session3"></script>
 <script type="module">
 import {describe,strength,stack} from "./power.js?v=2";
 // Standard shop snapshot 6965. Keep in sync with CASE_TIERS.
@@ -648,7 +649,8 @@ function sync(){
   if(!user){
     publicInventory(activeSpin);
     medal.replaceChildren();book.replaceChildren();openButton.disabled=true;
-    openButton.textContent='Войди через Steam';drop.textContent='Открой свой профиль через кнопку входа выше.';
+    openButton.disabled=false;
+    openButton.textContent='Войти через Steam';drop.textContent='Для открытия кейса нужен вход через Steam.';
     el('w-progress').textContent='Только для своего профиля';
     el('w-count').textContent=el('w-save').textContent='';return;
   }
@@ -744,7 +746,10 @@ async function spin(){
   }
   frame=requestAnimationFrame(step);
 }
-openButton.onclick=spin;
+openButton.onclick=()=>{
+  if(!owner){el('signin').click();return}
+  spin();
+};
 book.onclick=e=>{
   const button=e.target.closest('button[data-reward]');
   if(busy||!button||!owner||identity()!==owner)return;
@@ -760,7 +765,7 @@ window.addEventListener('storage',e=>{
   if(e.key==='zipline.steam' || e.key==='zipline.proof'||e.key===null){location.reload();return}
   if(!busy&&owner&&e.key===storeKey(owner)){state=read(owner);display();if(state.claim){used=true;ready=false;check(owner,activeSpin);display()}}
 });
-function jump(){if(location.hash==='#winter'){panel.open=true;panel.scrollIntoView({block:'start'});}}
+function jump(){if(location.hash==='#winter'){panel.open=true;el('player').scrollIntoView({block:'start'});}}
 window.addEventListener('hashchange',jump);
 sync();jump();
 </script>
