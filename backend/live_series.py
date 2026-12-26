@@ -102,3 +102,55 @@ async def enrich(client, feed, api, headers):
     games = res.json()
     for row in rows:
         match_game(row, games, ids)
+    unmatched=[r for r in rows if r.get("rosters") and not r.get("map",{}).get("game")]
+    if unmatched:
+        heroes=json.loads((config.ROOT/"data/heroes/index.json").read_text())["heroes"]
+        await resolve_players(client,unmatched,games,{h["id"]:h["name"] for h in heroes})
+
+
+def match_rosters(row, games, profiles, names):
+    if row.get("map",{}).get("game") or not row.get("rosters"):
+        return
+    rosters = [{key(n) for n in side if len(key(n))>=3} for side in row["rosters"]]
+    if len(rosters)!=2 or min(map(len,rosters))<4:
+        return
+    candidates=[]
+    for game in games:
+        sides=[[p for p in game["players"] if p["team"]==n] for n in (0,1)]
+        if any(len(side)!=6 for side in sides):
+            continue
+        tags=[{key(profiles.get(p["account_id"],"")) for p in side} for side in sides]
+        for i in (0,1):
+            if all(len(tags[i^j]&rosters[j])>=4 for j in (0,1)):
+                candidates.append((game,i,sides))
+    if len(candidates)!=1:
+        return
+    game,i,sides=candidates[0]
+    picks=[[names.get(p["hero_id"],"") for p in sides[i^j]] for j in (0,1)]
+    info=row.get("map",{})
+    for j,side in enumerate(info.get("picks",[])):
+        if not {key(h) for h in side if h}.issubset({key(h) for h in picks[j]}):
+            return
+    info.update(game=game["match_id"],source="rosters",picks=picks,side=("amber","sapphire")[i])
+    row["map"]=info
+
+
+_profiles={}
+async def resolve_players(client,rows,games,names):
+    now=time.time()
+    eligible=[g for g in games if g.get("game_mode")==1 and g.get("winning_team") is None
+              and any(r["start"]-900<=g["start_time"]<=now+60 for r in rows)]
+    if not eligible:
+        return
+    ids=sorted({p["account_id"] for g in eligible for p in g["players"] if p.get("account_id")})
+    missing=[n for n in ids if _profiles.get(n,(0,""))[0]<now]
+    async def lookup(batch):
+        response=await client.get("https://api.deadlock-api.com/v1/players/steam",
+            params={"account_ids":",".join(map(str,batch))},timeout=10)
+        response.raise_for_status()
+        for p in response.json():
+            _profiles[p["account_id"]]=(now+900,p.get("personaname") or "")
+    await asyncio.gather(*(lookup(missing[i:i+250]) for i in range(0,len(missing),250)))
+    profiles={n:_profiles[n][1] for n in ids if n in _profiles}
+    for r in rows:
+        match_rosters(r,[g for g in eligible if g["start_time"]>=r["start"]-900],profiles,names)

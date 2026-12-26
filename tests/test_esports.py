@@ -66,3 +66,13 @@ class Broadcast(unittest.IsolatedAsyncioTestCase):
             await verify_streams(client,fresh,data)
             self.assertEqual(fresh["matches"][0]["status"],"done")
             self.assertEqual(fresh["matches"][0]["scores"],["1","1"])
+
+    def test_rosters(self):
+        from backend.live_series import match_rosters
+        profiles={i:f"user{i}" for i in range(12)}
+        row={"rosters":[list(profiles.values())[6:],list(profiles.values())[:6]]}
+        game=dict(match_id=1,players=[dict(account_id=i,hero_id=i,team=i//6) for i in range(12)])
+        match_rosters(row,[game,game],profiles,profiles)
+        self.assertNotIn("map",row)
+        match_rosters(row,[game],profiles,profiles)
+        self.assertEqual(row["map"]["side"],"sapphire")

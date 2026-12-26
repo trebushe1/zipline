@@ -186,21 +186,36 @@ async def verify_streams(client, feed, last):
     prior = {m["room"]:m for m in last.get("matches",[]) if m.get("verified")}
     async def check(channel, rows):
         try:
-            async def read(method):
-                response = await client.get(f"https://decapi.me/twitch/{method}/{channel}",timeout=6)
-                response.raise_for_status()
-                return response.text.strip()
-            uptime,title = await asyncio.gather(read("uptime"),read("title"))
-            if "offline" in uptime.lower():
-                for row in rows:
-                    if row["status"]=="live":
-                        row["status"]="pending"
-                return
-            if not re.search(r"\d+ (?:day|hour|minute|second)",uptime):
-                raise ValueError("unavailable uptime")
-            current,scores = title_match(rows,title)
-            if not current:
+            async def source(name):
+                async def fetch(method):
+                    response=await client.get(f"https://decapi.me/twitch/{method}/{name}",timeout=6)
+                    response.raise_for_status()
+                    return response.text.strip()
+                uptime,title=await asyncio.gather(fetch("uptime"),fetch("title"))
+                if not re.search(r"\d+ (?:day|hour|minute|second)",uptime):
+                    return None,None,uptime,name
+                return (*title_match(rows,title),uptime,name)
+            channels=[channel]
+            # Official multilingual broadcasts often share the base channel.
+            base=re.sub(r"_(?:en|ru|es|fr|pt|de|br)$","",channel)
+            if base!=channel:
+                channels.append(base)
+            replies=await asyncio.gather(*(source(c) for c in channels),return_exceptions=True)
+            valid=[r for r in replies if isinstance(r,tuple) and r[0]]
+            if not valid:
+                if all(isinstance(r,tuple) and "offline" in r[2].lower() for r in replies):
+                    for row in rows:
+                        if row["status"]=="live":
+                            row["status"]="pending"
+                    return
                 raise ValueError("unmatched title")
+            current,scores,_,name=max(valid,key=lambda r:(r[0]["start"],sum(map(int,r[1])) if r[1] else -1))
+            current["broadcast"]=name
+            for other,_,_,alias in valid:
+                url="https://www.twitch.tv/"+alias
+                if other is current and url not in current["links"]:
+                    current["links"].append(url)
+
             current["verified"]=now
         except Exception as exc:
             log.warning("Stream verification unavailable for %s: %s",channel,type(exc).__name__)
@@ -213,6 +228,11 @@ async def verify_streams(client, feed, last):
         current["status"]="live"
         if scores and (not all(current["scores"]) or sum(map(int,scores))>sum(int(s) for s in current["scores"] if s.isdigit())):
             current["scores"]=scores
+        old=prior.get(current["room"],{})
+        previous=old.get("scores",[])
+        if len(previous)==2 and all(str(v).isdigit() for v in previous):
+            if sum(map(int,previous))>sum(int(v) for v in current["scores"] if str(v).isdigit()):
+                current["scores"]=previous
         for row in rows:
             if row is current:
                 continue
