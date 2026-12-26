@@ -76,3 +76,13 @@ class Broadcast(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("map",row)
         match_rosters(row,[game],profiles,profiles)
         self.assertEqual(row["map"]["side"],"sapphire")
+
+    def test_spectator_roster_and_conflicting_draft(self):
+        from backend.broadcasts import identify
+        sides=[[dict(nick=f"player{n}",hero=n) for n in range(k,k+6)] for k in (0,6)]
+        names={n:f"hero{n}" for n in range(12)}
+        row=dict(rosters=[[p["nick"] for p in side] for side in sides[::-1]])
+        self.assertEqual(identify(row,sides,names)[0],1)
+        row["map"]={"picks":[["hero2"],[]]}
+        self.assertIsNone(identify(row,sides,names))
+        self.assertIsNone(identify({},sides,names))

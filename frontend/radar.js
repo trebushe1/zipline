@@ -22,7 +22,7 @@ const index=fetch('heroes/index.json').then(r=>r.json()).then(d=>d.heroes).catch
 const objective=['Ядро','Страж','Страж','Страж','Страж','Ходок','Ходок','Ходок','Ходок','Покровитель','Святилище','Святилище','Страж базы','Страж базы','Страж базы','Страж базы'];
 const ref=n=>Number(n)&32767;
 const pct=v=>Math.max(1.5,Math.min(98.5,50+v*50/10752))+'%';
-export function openRadar(initial){
+export function openRadar(initial,db){
   const dialog=el('radar'), status=el('r-state'),map=el('r-markers'), log=el('r-log');
   const sides=[...dialog.querySelectorAll('.lineup')];
   let match=initial, heroes=[],game=null,stream=null,last=0,dead=false,dirty=true,urn=null;
@@ -87,7 +87,7 @@ export function openRadar(initial){
     }
     if(last&&!stale&&stream&&seen.size){
       map.hidden=false;
-      status.textContent='● Наблюдение Valve · '+seen.size+' героев · игра '+game+' · статистика карты';
+      status.textContent='● Наблюдение Valve · '+seen.size+' героев · статистика карты';
     }
     for(let i=0;i<2;i++){
       const side=match.map?.side==='sapphire'?1-i:i;
@@ -97,14 +97,16 @@ export function openRadar(initial){
       const title=rows.length&& !match.map?.side ? ['Янтарь','Сапфир'][side]:match.teams[i];
       let body='<strong>'+esc(title)+'</strong>';
       if(rows.length){
-        body+='<small>У / С / П · души</small>';
+        const total=k=>rows.reduce((sum,r)=>sum+Number(r.p[k]||0),0);
+        body+=`<div class="radar-total"><b>${total('kills')} ⚔</b> ${total('souls').toLocaleString('ru-RU')} душ</div><small>У / С / П · души</small>`;
         for(const {p,h,pawn} of rows){
-          body+=`<div class="member">${icon(h)}<div><b>${esc(p.name)}</b><small>${esc(h.name)} · ${Number(pawn.hp)} HP</small>
+          body+=`<div class="member">${icon(h)}<div><b>${esc(p.name)}</b><small>${esc(h.name)} · ${Math.max(0,Number(pawn.hp))} HP</small>
+          <meter min="0" max="${Math.max(1,Number(pawn.maxhp))}" value="${Math.max(0,Number(pawn.hp))}"></meter>
           <small>${Number(p.kills)} / ${Number(p.deaths)} / ${Number(p.assists)} · ${Number(p.souls).toLocaleString('ru-RU')}</small></div></div>`;
         }
       }else{
-        body+=picks.filter(Boolean).map(n=>`<div class="member">${icon(heroes.find(h=>key(h.name)===key(n)))}${esc(n)}</div>`).join('')||'<p>Ждём выбор героев</p>';
-        if(roster.length)body+='<small>Заявка на турнир</small><p>'+roster.map(esc).join(' · ')+'</p>';
+        body+=picks.map((n,j)=>`<div class="member">${icon(heroes.find(h=>key(h.name)===key(n)))}<div>${esc(match.map?.players?.[i]?.[j]||n)}${match.map?.players?.[i]?.[j]?`<small>${esc(n)}</small>`:''}</div></div>`).join('')||'<p>Ждём выбор героев</p>';
+        if(roster.length&&!match.map?.players)body+='<small>Заявка на турнир</small><p>'+roster.map(esc).join(' · ')+'</p>';
       }
       if(sides[i].innerHTML!==body)sides[i].innerHTML=body;
     }
@@ -115,7 +117,10 @@ export function openRadar(initial){
   function stop(){
     clearTimeout(retry);stream?.close();stream=null;map.hidden=true;
   }
+  let discovered=null,base=initial;
   function update(m){
+    base=m;
+    if(m?.status==="live"&&!m.map?.game&&discovered?.map?.game&&Date.now()/1000-discovered.updated<165&&JSON.stringify(m.scores)===JSON.stringify(discovered.scores))m={...m,map:discovered.map};
     if(dead)return;
     if(!m||m.status!=='live'){
       stop();status.textContent='Серия больше не отмечена как активная.';
@@ -140,13 +145,22 @@ export function openRadar(initial){
         s.addEventListener('end',finish);s.onerror=()=>{if(stream!==s)return;finish();retry=setTimeout(()=>{if(!dead&&game&&match.status==="live"){game=null;update(match);}},60000);};
       }
     }
-    if(!game&&m.status==='live')status.textContent='Номер игры не подтверждён. Ждём телеметрию, проверка автоматическая.';
+    if(!game&&m.status==='live')status.textContent='Ждём данные игры · сверяем игроков и драфт с трансляциями Valve';
     draw();
+  }
+  let lookup;
+  if(db&&/^[a-f0-9]{24}$/.test(initial.room)){
+    lookup=new EventSource(db+'/live/radar/'+initial.room+'.json');
+    lookup.addEventListener('put',e=>{
+      if(dead)return;
+      discovered=JSON.parse(e.data).data;
+      update(base);
+    });
   }
   const timer=setInterval(draw,250);
   index.then(list=>{if(!dead){heroes=list;dirty=true;}});
   function close(){
-    dead=true;stop();clearInterval(timer);map.replaceChildren();dialog.onclose=null;dialog.close();
+    dead=true;lookup?.close();stop();clearInterval(timer);map.replaceChildren();dialog.onclose=null;dialog.close();
   }
   dialog.querySelector('button').onclick=()=>dialog.close();
   dialog.onclose=()=>{close();location.hash='schedule';};

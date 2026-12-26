@@ -95,3 +95,8 @@
 #r-log>div{padding:5px;border-bottom:1px solid #354348}
 #r-log img{width:24px;height:24px;vertical-align:middle}
 @media(max-width:850px){.field{grid-template-columns:repeat(2,minmax(0,1fr))}.field>div:nth-child(2){grid-area:1/1/2/3}.member{font-size:13px;flex-wrap:wrap}.member img{width:30px;height:30px}#radar{padding:10px}}
+.radar-total{display:flex;align-items:center;justify-content:space-between;font-size:14px;padding:8px 10px;background:#ffbd5215;border-left:3px solid #ffbd52;font-variant-numeric:tabular-nums}
+.lineup:last-child .radar-total{background:#7be0ff15;border-color:#7be0ff}
+.member meter{display:block;width:100%;height:6px;min-width:80px}
+.member>div{flex:1;min-width:0}
+#r-log>div{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:14px}
