@@ -132,7 +132,7 @@ async def claim_starter(site, client, query):
     chance = secrets.randbelow(100)
     tier = 0 if chance < 70 else 1 if chance < 93 else 2 if chance < 99 else 3
     item = secrets.choice(CASE_TIERS[tier])
-    path = f"/live/starterCases/{account}.json"
+    path = f"/live/itemCases/{account}.json"
     response = await client.put(config.FIREBASE_DB_URL + path,
         headers={"Authorization": f"Bearer {await site._token()}", "if-match": "null_etag"},
         json={"item": item, "claim": fields["starter"], "at": int(time.time()*1000)}, timeout=10)
@@ -156,7 +156,7 @@ async def run(site):
             try:
                 now = int(time.time()*1000)
                 if now >= health:
-                    await site.put(client, "steamLogin/verified/status", {"expires": now+180000, "starter": "items-v1"})
+                    await site.put(client, "steamLogin/verified/status", {"expires": now+180000, "starter": "items-v2"})
                     health = now + 60000
                 if now >= sweep:
                     verified = await site.get(client, "steamLogin/verified") or {}
