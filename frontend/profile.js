@@ -110,6 +110,7 @@ async function login() {
       $('logout').hidden = false;
       $('signin').hidden = true;
       $('lookup').hidden = true;
+      setupFriends(db,state,row);
       return load(row.steam,true);
     }
   }
@@ -187,7 +188,6 @@ async function load(steam,verified=false){
     matches=list.filter(m=>m.account_id===id).sort((a,b)=>b.start_time-a.start_time);
     selected=0;limit=15;draw();
     $('stats').hidden=false;
-    renderAwards(id,verified,seq).catch(()=>{if(seq===request) $('awards').textContent='Витрина временно недоступна.';});
     message(matches.length?'':'История пуста или недоступна в Deadlock API.');
   }catch(err){
     if(seq===request)message(err.message==='429'?'Лимит запросов исчерпан. Повторите позже.':'Не удалось получить историю. Проверьте ID или повторите позже.');
@@ -205,92 +205,80 @@ $('lookup').onsubmit=e=>{
 };
 login().catch(()=>message('Проверка входа недоступна. Повторите попытку позже.'));
 
-const rewards={globe:'Снежный шар',small:'Чашка',medium:'Музыкальная шкатулка',large:'Эльф'};
-const roster=[6,15,11,17,13,1,20,12,4,31,8,52,18,10,50,2,19,3,35,25,7,27];
-const trophy=$('trophy');
-async function openReward(key){
-  if(!Object.hasOwn(rewards,key))return;
-  trophy.innerHTML=`<div class="cmp"><div class="cmp-head"><strong>${rewards[key]}</strong><button class="cmp-close" aria-label="Закрыть">×</button></div>
-    <figure class="cmp-pane"><figcaption>Модель из игры<button class="link-btn" data-glass hidden>Убрать стекло</button><button class="btn" data-png="reward" disabled>Скачать PNG</button></figcaption>
-    <div class="cmp-stage"><canvas data-src="awards/${key}.glb"></canvas><span role="status">Загрузка модели…</span></div></figure></div>`;
-  trophy.querySelector('.cmp-close').onclick=()=>trophy.close();
-  trophy.showModal();
-  const status=trophy.querySelector('[role=status]');
-  try{
-    const {mount}=await import('./patch-viewer.js');
-    if(trophy.open && status.isConnected)mount(trophy,key,message);
-  }catch{status.textContent='Не удалось открыть 3D. Проверьте поддержку WebGL.';}
+
+function friendId(raw){
+  raw=raw.trim();
+  if(!/^\d{1,17}$/.test(raw))return 0;
+  let id=BigInt(raw);
+  if(id>base)id-=base;
+  return id>0n&&id<=4294967295n?Number(id):0;
 }
-function rewardButton(key){
-  return `<button class="prize" data-prize="${key}"><img src="awards/${key}.png" alt=""><b>${rewards[key]} ↗ 3D</b></button>`;
-}
-function badge(id,detail=''){
-  return `<span class="skin">${hero(id)}<small>${detail}</small></div></span>`;
-}
-async function renderAwards(id,owner,seq){
-  const area=$('awards');
-  area.innerHTML='<h2>Зимние события</h2>Загружаем витрину…';
-  const winter=matches.filter(m=>m.start_time>=Date.UTC(2024,11,18)/1000 && m.start_time<Date.UTC(2025,0,1)/1000);
-  const db=await database();
-  const path=db.replace(/steamLogin\/$/,'live/eventAwards/')+id+'.json';
-  const [col,events]=await Promise.all([
-    get(path).then(v=>v||{}).catch(()=>null),
-    get('https://api.deadlock-api.com/v1/matches/metadata?account_ids='+id+'&only_filtered_players=true&min_unix_timestamp=1764547200&max_unix_timestamp=1769904000&extra_player_columns=earned_holiday_award_2025&limit=1000').catch(()=>null)
-  ]);
-  if(seq!==request)return;
-  const earned=new Map();
-  for(const match of events||[])for(const p of match.players||[]){
-    if(p.account_id===id && p.earned_holiday_award_2025===true)earned.set(p.hero_id,Number(match.match_id));
+function setupFriends(db,key,profile){
+  const area=$('friends');
+  if(!area)return;
+  area.hidden=false;
+  const myId=friendId(profile.steam),path=db+'verified/'+key+'.json';
+  const form=$('friend-form'),field=$('friend-id'),list=$('friend-list'),note=$('friend-note');
+  $('my-id').textContent='Мой ID · '+myId;
+  let pendingAction=false,links={},version=0;
+  function render(row){
+    if(row?.steam!==profile.steam||row.expires<=Date.now())throw Error();
+    links=row.friends||{};
+    const rows=Object.entries(links).filter(([id])=>/^u[1-9]\d{0,9}$/.test(id));
+    const actions={in:[['accept','Принять'],['decline','Отклонить']],out:[['cancel','Отменить']],friend:[['remove','Удалить']]};
+    list.innerHTML=[['in','Входящие'],['friend','Друзья'],['out','Отправленные']].map(([type,title])=>{
+      const group=rows.filter(([,status])=>status===type);
+      if(!group.length)return '';
+      return '<h3>'+title+' · '+group.length+'</h3>'+group.map(([k])=>{
+        const id=k.slice(1);
+        return `<div class="friend-row"><a href="?player=${id}">Игрок ${id} ↗</a>`+
+          actions[type].map(([action,label])=>`<button type="button" class="btn" data-action="${action}" data-id="${id}">${label}</button>`).join('')+'</div>';
+      }).join('');
+    }).join('');
   }
-  const skins=roster.filter(k=>col?.skins?.includes(k));
-  const models=Object.keys(rewards).filter(k=>col?.awards?.includes(k));
-  const gift=models.filter(k=>k!=='globe');
-  const played=[...new Set(winter.map(m=>m.hero_id))];
-  const hasGlobe=models.includes('globe');
-  area.innerHTML=`<h2>Зимние события</h2><div class="winter-grid">
-    <article class="panel season"><small>ЗИМА 2024 · ${hasGlobe||skins.length?'ОТМЕТИЛ ИГРОК':'ИСТОРИЯ МАТЧЕЙ'}</small>
-    <div class="winter-row">${hasGlobe||winter.length||skins.length?rewardButton('globe'):''}
-    <div><b>${hasGlobe?'Шар в коллекции':winter.length?'Матчей 18–31 декабря · '+winter.length:'Нет отметки о награде'}</b>
-    ${!hasGlobe && (winter.length||skins.length)?'<p>Шар показан как символ события. Владение не подтверждено.</p>':''}
-    ${skins.length?'<p>Зимние скины по данным игрока</p>':winter.length?'<p>Герои в матчах. Сведения о скинах недоступны.</p>':'<p>Игра не публикует список скинов за 2024 год.</p>'}</div></div>
-    <div class="skins">${(skins.length?skins:played).map(k=>badge(k)).join('')}</div></article>
-    <article class="panel season"><small>ЗИМА 2025 · DEADLOCK API</small>
-    <b>${earned.size?'Героев с наградой · '+earned.size:events?'Нет подтверждённых наград':'История наград недоступна'}</b>
-    <p>Отметки о награде в доступных матчах за декабрь и январь.</p>
-    <div class="skins">${[...earned].map(([k,num])=>badge(k,'Матч #'+num)).join('')}</div></article>
-    ${gift.length?`<article class="panel season gifts"><small>ЗИМА 2026 · ОТМЕТИЛ ИГРОК</small><div class="skins">${gift.map(rewardButton).join('')}</div></article>`:''}</div>
-    ${!col?'<p>Не удалось загрузить отметки игрока.</p>':''}
-    ${owner && col?`<details class="season panel"><summary>Редактировать мою витрину</summary>
-      <p>Отметь свои награды. После сохранения их увидят все посетители профиля. Чтобы убрать отметки, сними флажки и сохрани.</p>
-      <form><fieldset><legend>Зима 2024 · Скины</legend>${roster.map(k=>`<label><input type="checkbox" name="skins" value="${k}" ${skins.includes(k)?'checked':''}>${escape(heroes[k]?.name||k)}</label>`).join('')}</fieldset>
-      <fieldset><legend>Украшения убежища</legend>${Object.keys(rewards).map(k=>`<label><input type="checkbox" name="awards" value="${k}" ${models.includes(k)?'checked':''}>${k==='globe'?'2024':'2026'} · ${rewards[k]}</label>`).join('')}</fieldset>
-      <button class="btn">Сохранить публично</button> <output></output></form></details>`:''}`;
-  area.onclick=e=>{const b=e.target.closest('[data-prize]');if(b)openReward(b.dataset.prize);};
-  const form=area.querySelector('form');
-  if(!form)return;
-  form.onsubmit=async e=>{
-    e.preventDefault();
-    const output=form.querySelector('output'), button=form.querySelector('button');
-    const secret=localStorage.getItem(proof);
-    if(!secret || await digest(secret)!==localStorage.getItem(saved)){
-      output.textContent='Для редактирования выйди и снова войди через Steam.';return;
+  render(profile);
+  async function change(action,id){
+    if(pendingAction)return;
+    if(!id||id===myId){note.textContent=id?'Это твой ID.':'Введи ID игрока или SteamID64.';return}
+    if(action==='send'&&links['u'+id]){
+      note.textContent=({in:'Уже есть входящая заявка.',out:'Заявка уже отправлена.',friend:'Вы уже друзья.'})[links['u'+id]];return;
     }
-    const data=new FormData(form), revision=random().slice(0,16);
-    const query=new URLSearchParams({state:secret,awards:data.getAll('awards').join(','),skins:data.getAll('skins').join(','),revision});
-    button.disabled=true;output.textContent='Сохраняем…';
+    if(action==='remove'&&!confirm('Удалить игрока '+id+' из друзей?'))return;
+    pendingAction=true;version++;form.querySelector('button').disabled=true;
+    note.textContent='Сохраняем…';
     try{
-      const response=await fetch(db+'inbox/'+random()[0]+'.json',{method:'PUT',body:JSON.stringify(query.toString()),signal:AbortSignal.timeout(9000)});
-      if(!response.ok)throw Error();
-      for(let i=0;i<12;i++){
-        await wait(1200);
-        if((await get(path))?.revision===revision){
-          await renderAwards(id,true,seq);
-          area.insertAdjacentHTML('beforeend','<p role="status">Витрина обновлена.</p>');
-          return;
+      const secret=localStorage.getItem(proof);
+      if(!secret||await digest(secret)!==key){note.textContent='Войди через Steam заново.';return}
+      const revision=random().slice(0,16);
+      const body=JSON.stringify(new URLSearchParams({state:secret,friend:action,target:String(id),revision}).toString());
+      const res=await fetch(db+'inbox/'+random()[0]+'.json',{method:'PUT',body,signal:AbortSignal.timeout(9000)});
+      if(!res.ok)throw Error();
+      for(let i=0;i<15;i++){
+        await wait(1000);
+        const row=await get(path);
+        if(row?.answer?.revision!==revision)continue;
+        render(row);
+        if(row.answer.error){
+          note.textContent=row.answer.error==='limit'?'Лимит заявок. Попробуй позже.':'Статус изменился. Список обновлён.';return;
         }
+        note.textContent=({send:'Заявка отправлена в Zipline.',accept:'Теперь вы друзья.',decline:'Заявка отклонена.',cancel:'Заявка отменена.',remove:'Игрок удалён из друзей.'})[action];
+        if(action==='send')field.value='';
+        return;
       }
       throw Error();
-    }catch{output.textContent='Не удалось подтвердить сохранение. Обнови страницу и попробуй снова.';}
-    finally{button.disabled=false;}
-  };
+    }catch{note.textContent='Не удалось подтвердить действие. Проверь список через несколько секунд.'}
+    finally{pendingAction=false;form.querySelector('button').disabled=false}
+  }
+  form.onsubmit=e=>{e.preventDefault();change('send',friendId(field.value))};
+  list.onclick=e=>{const b=e.target.closest('button[data-action]');if(b)change(b.dataset.action,friendId(b.dataset.id))};
+  async function refresh(){
+    if(document.hidden||pendingAction)return;
+    const seq=++version;
+    try{
+      const row=await get(path);
+      if(seq===version&&JSON.stringify(row?.friends||{})!==JSON.stringify(links))render(row);
+    }catch{if(seq===version)note.textContent='Друзья временно недоступны. Проверь вход через Steam.'}
+  }
+  setInterval(refresh,20000);
+  document.addEventListener('visibilitychange',refresh);
 }
