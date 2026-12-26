@@ -140,6 +140,24 @@ async def claim_starter(site, client, query):
         response.raise_for_status()
 
 
+async def move_reward(site, client, query):
+    """0..39 chest, 40..51 equipment. Only move an issued reward."""
+    match = re.fullmatch(r"state=([0-9a-f]{64})&equip=([0-9a-f]{32})&slot=([0-9]{1,2})", query)
+    if not match or int(match[3]) >= 52:
+        return
+    digest = hashlib.sha256(match[1].encode()).hexdigest()
+    session = await site.get(client, "steamLogin/verified/" + digest)
+    if not session or session.get("expires", 0) <= time.time()*1000:
+        return
+    account = int(session["steam"]) - 76561197960265728
+    if not 0 < account < 2**32:
+        return
+    path = f"live/itemCases/{account}"
+    row = await site.get(client, path)
+    if row and row.get("claim") == match[2] and row.get("item"):
+        await site.put(client, path + "/slot", int(match[3]))
+
+
 async def run(site):
     async with httpx.AsyncClient() as client:
         try:
@@ -173,6 +191,9 @@ async def run(site):
                     if not query:
                         continue
                     try:
+                        if "&equip=" in query:
+                            await move_reward(site, client, query)
+                            continue
                         if "&starter=" in query:
                             await claim_starter(site, client, query)
                             continue
