@@ -102,6 +102,15 @@
 #player .gear-slot[draggable=true]{cursor:grab}
 #player .gear-slot:is(:hover,:focus-visible,[aria-pressed=true]){outline:2px solid #e6b15a;outline-offset:1px;color:#ffe4a0}
 @media(max-width:640px){#chest-grid{grid-template-columns:repeat(5,minmax(0,1fr))}}
+.friends-box{padding:16px 20px;margin-block:16px}
+.friends-box h2,.friends-box h3{margin:6px 0;font-size:17px}
+.friends-box small{opacity:.8}
+.friend-row,#friend-form,#public-list{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0}
+.friend-row>:first-child{margin-right:auto}
+#friend-id{min-width:0;width:min(100%,290px);border:1px solid currentColor;border-radius:6px;background:transparent;color:inherit;padding:10px;font:inherit}
+#friend-note:not(:empty){margin-top:8px}
+.friends-box a{color:inherit;text-decoration:underline;text-underline-offset:3px}
+#public-list a{padding:8px}
 </style>
 </head>
 <body>
@@ -167,6 +176,13 @@
   </div>
 </details>
   <div id="notice" role="status"></div>
+  <section class="panel friends-box" id="friends" hidden>
+    <div class="friend-row"><h2>Друзья Zipline</h2><small id="my-id"></small></div>
+    <form id="friend-form"><input id="friend-id" inputmode="numeric" required maxlength="17" placeholder="ID игрока или SteamID64" aria-label="ID игрока или SteamID64"><button class="btn">Добавить в друзья</button></form>
+    <small>Друзья видны всем. Заявки видны только вам двоим.</small>
+    <div role="status" id="friend-note"></div><div id="friend-list"></div>
+  </section>
+  <section class="panel friends-box" id="public-friends" hidden><h2>Друзья Zipline</h2><div id="public-list"></div></section>
   <form id="lookup">
     <label for="sid">Открыть публичную статистику</label>
     <input required id="sid" maxlength="96" placeholder="SteamID64, ссылка /profiles/ или ID игрока">
@@ -177,7 +193,6 @@
   <section class="panel" id="chest" hidden><h2>Сундук</h2><p id="chest-note" role="status"></p><div id="chest-grid"></div></section>
   <div id="stats" hidden>
     <section id="metrics" class="panel"></section>
-    <section id="awards"></section>
     <section class="history-grid">
       <div><h2>История матчей</h2><div id="games"></div>
       <button class="btn" id="more">Показать ещё</button></div>
@@ -186,8 +201,8 @@
     <p>Источник — Deadlock API. Учитываются доступные матчи. Если личный результат не указан, учитывается победа команды. Рейтинговые игры выделены по отметкам API.</p>
   </div>
 </main>
-<dialog class="media-dialog" id="trophy"></dialog>
-<script type="module" src="profile.js"></script>
+
+<script type="module" src="profile.js?v=friends1"></script>
 <script type="module">
 // Standard shop snapshot 6965. Keep in sync with CASE_TIERS.
 const catalog=[["upgrade_close_range","Close Quarters","weapon",0],
@@ -560,6 +575,20 @@ async function check(user,token){
   }
   recheck=setTimeout(()=>check(user,token),30000);
 }
+async function publicFriends(token){
+  const area=el('public-friends'),list=el('public-list');
+  const steam=el('account').textContent.match(/^SteamID (765\d{14})$/)?.[1];
+  area.hidden=!!owner||!steam;
+  if(area.hidden)return;
+  list.textContent='Загружаем друзей…';
+  try{
+    const db=(await json('patches/realtime.json')).realtimeUrl;
+    const data=await json(db+'/live/friends/u'+(BigInt(steam)-76561197960265728n)+'.json');
+    if(token!==activeSpin)return;
+    const ids=Object.keys(data||{}).filter(k=>/^u[1-9]\d{0,9}$/.test(k)&&data[k]===true).map(k=>k.slice(1));
+    list.innerHTML=ids.map(id=>`<a href="?player=${id}">Игрок ${id} ↗</a>`).join('')||'Пока нет друзей в Zipline.';
+  }catch{if(token===activeSpin)list.textContent='Не удалось загрузить друзей.'}
+}
 function sync(){
   const user=identity();
   if(user&&owner===user)return;
@@ -570,6 +599,8 @@ function sync(){
   panel.hidden=!user&&el('account').textContent.startsWith('SteamID ');
   ribbon([3,5,11,0,8,6,14]);slide(3);
   toggleChest(false);inventory();
+  el("friends").hidden=!user;
+  publicFriends(activeSpin);
   if(!user){
     publicInventory(activeSpin);
     medal.replaceChildren();book.replaceChildren();openButton.disabled=true;
