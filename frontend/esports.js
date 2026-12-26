@@ -31,12 +31,23 @@ $('zone').textContent=time.resolvedOptions().timeZone;
 const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const twitch=/^https:\/\/www\.twitch\.tv\/(videos\/\d+|[\w]+)$/;
 const safe=u=>/^https:\/\/(?:www\.)?(?:twitch\.tv|youtube\.com|youtu\.be|liquipedia\.net|kick\.com)\//.test(u);
-let data=null;
+let data=null,db='',logos=new Map(),closeChat=()=>{};
+function badge(name,live){
+  const pair=logos.get(name);
+  const dark=live||document.documentElement.dataset.theme==='dark';
+  const src=(dark?pair?.dark:pair?.light)||pair?.light||pair?.dark;
+  const fallback='<b>'+esc(name==='TBD'?'?':name.slice(0,2).toUpperCase())+'</b>';
+  if(!src?.startsWith('/commons/images/'))return fallback;
+  const title=src.toLowerCase().includes('default')?'Стандартный значок Deadlock':name;
+  return `<span class="emblem"><img alt="" title="${esc(title)}" loading="lazy" referrerpolicy="no-referrer" src="https://liquipedia.net${esc(src)}">${fallback}</span>`;
+}
+$('board').addEventListener('error',e=>{if(e.target.matches('img'))e.target.hidden=true;},true);
+new MutationObserver(()=>render()).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 function links(m){
   const urls=(m.links||[]).filter(safe);
   return urls.map((url,i)=>{
     const label=i?(/youtube/i.test(url)?'YouTube ↗':'Эфир '+(i+1)):m.status==='done'?'▶ Запись':m.status==='live'?'▶ Смотреть':'Трансляция ↗';
-    const inline=twitch.test(url)&&m.status!=='next';
+    const inline=!!m.room||twitch.test(url);
     return `<a href="${esc(url)}" ${inline?'data-player="true"':''} target="_blank" rel="noopener">${label}</a>`;
   }).join('') || (safe(m.page)?`<a href="${esc(m.page)}" target="_blank" rel="noopener">Турнир ↗</a>`:'');
 }
@@ -46,10 +57,10 @@ function card(m,stale){
   const team=i=>{
     const winner=done&&Number(m.scores[i])>Number(m.scores[1-i]);
     const name=m.teams[i];
-    return `<div class="es-team${winner?' winner':''}"><span>${esc(name==='TBD'?'Не определена':name)}</span><b>${esc(name==='TBD'?'?':name.slice(0,2).toUpperCase())}</b></div>`;
+    return `<div class="es-team${winner?' winner':''}"><span>${esc(name==='TBD'?'Не определена':name)}</span>${badge(name,live)}</div>`;
   };
   const details=esc(m.detail).replace(/Day (\d+)/g,'День $1').replace('Playoffs','Плей-офф').replace('Grand Final','Гранд-финал').replace('Group Stage','Групповой этап');
-  return `<article class="series ${live?'feature':''}">
+  return `<article data-room="${esc(m.room)}" class="series ${live?'feature':''}">
     <div class="when"><strong>${live&&!stale?'● LIVE':time.format(m.start*1000)}</strong><small>${live?'Старт '+time.format(m.start*1000):!done&&Date.now()>m.start*1000?'Ждём статус':''}</small></div>
     <div class="matchup">${team(0)}<strong>${esc(score)}</strong>${team(1)}</div>
     <div class="event">${safe(m.page)?`<a href="${esc(m.page)}" target="_blank" rel="noopener">${esc(m.event)}</a>`:esc(m.event)}<small>${details}</small></div>
@@ -87,6 +98,7 @@ function render(){
 function update(value){
   if(!value?.matches?.length||!value.updated||value.updated<=data?.updated)return;
   data=value;
+  logos=new Map((value.logos||[]).map(l=>[l.name,l]));
   const prior=$('league').value;
   $('league').replaceChildren(new Option('Все турниры',''));
   for(const name of [...new Set(data.matches.map(m=>m.event))].sort())$('league').add(new Option(name,name));
@@ -97,26 +109,32 @@ function update(value){
 const watch=$('watch');
 $('board').onclick=e=>{
   const link=e.target.closest('[data-player]');
-  if(!link||e.ctrlKey||e.metaKey||innerWidth<460)return;
+  if(!link||e.ctrlKey||e.metaKey)return;
   e.preventDefault();
   const channel=link.href.match(twitch)?.[1];
-  if(!channel)return;
+  const video=watch.querySelector("section");
+  if(channel && innerWidth>=460){
   const player=document.createElement('iframe');
   player.allow='autoplay; fullscreen';player.allowFullscreen=true;
   player.title='Трансляция Deadlock';
   const key=channel.startsWith('videos/')?'video=v'+channel.slice(7):'channel='+channel;
   player.src='https://player.twitch.tv/?'+key+'&parent='+location.hostname+'&autoplay=true&muted=true';
-  watch.querySelector('section').replaceChildren(player);
-  watch.querySelector('strong').textContent=link.closest('article').querySelector('.event a')?.textContent||'Deadlock';
+  video.replaceChildren(player);
+  }else video.textContent='Открой трансляцию по ссылке ниже. Чат останется здесь.';
+  const room=link.closest('article').dataset.room;
+  const match=data.matches.find(m=>m.room===room);
+  watch.querySelector('strong').textContent=match?.teams.join('  —  ')||'Deadlock';
+  closeChat=startChat(room);
   watch.querySelector('a').href=link.href;watch.showModal();
 };
 watch.querySelector('button').onclick=()=>watch.close();
-watch.onclose=()=>watch.querySelector('section').replaceChildren();
+watch.onclose=()=>{closeChat();watch.querySelector('section').replaceChildren();};
 $('search').oninput=$('league').onchange=render;
 window.addEventListener('hashchange',()=>{$('league').value='';$('search').value='';render();});
 render();
 async function connect(){
   const cfg=await fetch('patches/realtime.json').then(r=>r.json());
+  db=cfg.realtimeUrl;
   const endpoint=cfg.realtimeUrl+'/live/esports.json';
   async function refresh(){
     try{update(await fetch(endpoint,{cache:'no-store'}).then(r=>r.json()));}catch{}
@@ -133,3 +151,75 @@ async function connect(){
 fetch('esports.json').then(r=>r.json()).then(update).catch(()=>{});
 connect().catch(()=>{if(!data)$('health').textContent='Не удалось подключиться к расписанию.';});
 setInterval(render,30000);
+
+function startChat(room){
+  const chat=$('chat'), log=$('messages'), login=$('chatLogin');
+  const form=chat.querySelector('form'),input=form.querySelector('input'),out=chat.querySelector('output');
+  const button=form.querySelector('button');
+  chat.hidden=!db||!/^[a-f0-9]{24}$/.test(room);
+  if(chat.hidden)return ()=>{};
+  let closed=false, rows={},pending='',timeout,secret='',last='',version=0;
+  input.value='';input.readOnly=false;button.disabled=false;out.textContent='';log.textContent='Подключение…';
+  const url=db+'/live/matchChats/'+room+'.json';
+  async function session(){
+    const seq=++version;
+    let state,proof;
+    try{state=localStorage.getItem('zipline.steam');proof=localStorage.getItem('zipline.proof');}catch{return;}
+    secret='';form.hidden=true;login.hidden=false;
+    if(!proof||!/^[a-f0-9]{64}$/.test(state))return;
+    try{
+      const row=await fetch(db+'/steamLogin/verified/'+state+'.json',{cache:'no-store'}).then(r=>r.json());
+      if(!closed&&seq===version&&row?.steam&&row.expires>Date.now()){
+        secret=proof;login.hidden=true;form.hidden=false;
+      }
+    }catch{}
+  }
+  session();
+  window.addEventListener('storage',session);
+  function paint(){
+    if(closed)return;
+    if(pending&&rows[pending]){
+      clearTimeout(timeout);pending='';input.readOnly=false;button.disabled=false;input.value='';out.textContent='';
+    }
+    const items=Object.entries(rows).filter(([,m])=>m?.at>Date.now()/1000-180).sort((a,b)=>a[1].at-b[1].at).slice(-100);
+    const signature=items.map(([id])=>id).join(',')||'empty';
+    if(last===signature)return;
+    last=signature;
+    const down=log.scrollHeight-log.scrollTop-log.clientHeight<60;
+    log.innerHTML=items.map(([,m])=>`<p><time>${time.format(m.at*1000)}</time> <a href="profile.html?player=${Number(m.player)}" target="_blank" rel="noopener"><bdi>${esc(m.name)}</bdi></a> <bdi>${esc(m.text)}</bdi></p>`).join('')||'<small>Пока тихо. Начни обсуждение матча.</small>';
+    if(down)log.scrollTop=log.scrollHeight;
+  }
+  const stream=new EventSource(url);
+  stream.addEventListener('put',event=>{
+    const v=JSON.parse(event.data);
+    if(v.path==='/')rows=v.data||{};
+    else if(v.data)rows[v.path.slice(1)]=v.data;
+    else delete rows[v.path.slice(1)];
+    paint();
+  });
+  stream.onerror=()=>{if(!closed&&!pending)out.textContent='Восстанавливаем соединение…';};
+  stream.onopen=()=>{if(!closed&&!pending)out.textContent='';};
+  const timer=setInterval(paint,3000);
+  form.onsubmit=async e=>{
+    e.preventDefault();
+    const text=input.value.trim();
+    if(!secret||!text||pending)return;
+    const key=Array.from(crypto.getRandomValues(new Uint8Array(10)),b=>b.toString(16).padStart(2,'0')).join('');
+    pending=key;input.readOnly=true;button.disabled=true;out.textContent='Отправляем…';
+    const body=JSON.stringify(new URLSearchParams({state:secret,chat:room,key,text}).toString());
+    const fail=()=>{
+      if(closed||pending!==key)return;
+      pending='';input.readOnly=false;button.disabled=false;out.textContent='Нет подтверждения. Проверь вход и попробуй ещё раз.';
+    };
+    timeout=setTimeout(fail,15000);
+    try{
+      for(let i=0;i<3&&!closed;i++){
+        const slot=crypto.getRandomValues(new Uint8Array(1))[0]%16;
+        const r=await fetch(db+'/steamLogin/inbox/'+slot.toString(16)+'.json',{method:'PUT',body,signal:AbortSignal.timeout(7000)});
+        if(r.ok)return;
+      }
+      fail();
+    }catch{fail();}
+  };
+  return ()=>{closed=true;stream.close();clearInterval(timer);clearTimeout(timeout);form.onsubmit=null;window.removeEventListener('storage',session);log.replaceChildren();};
+}

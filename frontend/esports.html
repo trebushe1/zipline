@@ -61,6 +61,11 @@
     Данные и изменения расписания — <a href="https://liquipedia.net/deadlock/Liquipedia:Matches" target="_blank" rel="noopener">Liquipedia Deadlock</a> ·
     <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA 3.0</a>. Счёт может обновляться с задержкой.</footer>
 </main>
-<dialog id="watch"><div><strong></strong><button class="btn" aria-label="Закрыть">×</button></div><section></section><a target="_blank" rel="noopener">Открыть на Twitch ↗</a></dialog>
+<dialog id="watch"><div><strong></strong><button class="btn" aria-label="Закрыть">×</button></div><main class="broadcast"><div class="video"><section></section><a target="_blank" rel="noopener">Открыть трансляцию ↗</a></div>
+<aside id="chat"><header>Чат матча <small>Последние 3 минуты</small></header>
+<div id="messages" role="log" aria-live="polite"></div>
+<form hidden><input aria-label="Сообщение" autocomplete="off" placeholder="Написать в чат…" maxlength="300" required><button class="btn" aria-label="Отправить">➤</button></form>
+<a id="chatLogin" href="profile.html" target="_blank" rel="noopener">Войти через Steam для отправки</a>
+<output></output></aside></main></dialog>
 <script type="module" src="esports.js"></script>
 </body></html>
