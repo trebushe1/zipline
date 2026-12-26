@@ -43,6 +43,7 @@ function badge(name,live){
 $('board').addEventListener('error',e=>{if(e.target.matches('img'))e.target.hidden=true;},true);
 new MutationObserver(()=>render()).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 function links(m){
+  if(m.status==='pending')return '';
   const urls=(m.links||[]).filter(safe);
   return urls.map((url,i)=>{
     const label=i?(/youtube/i.test(url)?'YouTube ↗':'Эфир '+(i+1)):m.status==='done'?'▶ Запись':m.status==='live'?'▶ Смотреть':'Трансляция ↗';
@@ -52,7 +53,7 @@ function links(m){
 }
 function card(m,stale){
   const live=m.status==='live',done=m.status==='done';
-  const score=m.scores.every(Boolean)?m.scores.join(' : '):'VS';
+  const score=m.status==='pending'?'—':m.scores.every(Boolean)?m.scores.join(' : '):'VS';
   const team=i=>{
     const winner=done&&Number(m.scores[i])>Number(m.scores[1-i]);
     const name=m.teams[i];
@@ -60,7 +61,7 @@ function card(m,stale){
   };
   const details=esc(m.detail).replace(/Day (\d+)/g,'День $1').replace('Playoffs','Плей-офф').replace('Grand Final','Гранд-финал').replace('Group Stage','Групповой этап');
   return `<article data-room="${esc(m.room)}" class="series ${live?'feature':''}">
-    <div class="when"><strong>${live&&!stale?'● LIVE':time.format(m.start*1000)}</strong><small>${live?'Старт '+time.format(m.start*1000):!done&&Date.now()>m.start*1000?'Ждём статус':''}</small></div>
+    <div class="when"><strong>${live&&!stale?'● LIVE':time.format(m.start*1000)}</strong><small>${m.status==='pending'?'Ждём итоговый счёт':live?'Старт '+time.format(m.start*1000):!done&&Date.now()>m.start*1000?'Ждём статус':''}</small></div>
     <div class="matchup">${team(0)}<strong>${esc(score)}</strong>${team(1)}</div>
     <div class="event">${safe(m.page)?`<a href="${esc(m.page)}" target="_blank" rel="noopener">${esc(m.event)}</a>`:esc(m.event)}<small>${details}</small></div>
     <div class="streams">${live?'<button class="btn radar-btn">Мини-карта</button>':''}${links(m)}</div></article>`;
@@ -75,8 +76,8 @@ function render(){
   $('health').textContent=(stale?'Данные устарели · ':'Обновлено в ')+time.format(data.updated*1000)+(stale?' · '+Math.floor(age/60)+' мин назад':'');
   $('health').classList.toggle('old',stale);
   const filter=$('search').value.toLowerCase().trim();
-  const matches=data.matches.filter(m=>(m.status==='done')===done&&(!$('league').value||m.event===$('league').value)&&m.teams.some(t=>t.toLowerCase().includes(filter)));
-  const live=matches.filter(m=>m.status==='live');
+  const matches=data.matches.filter(m=>(['done','pending'].includes(m.status))===done&&(!$('league').value||m.event===$('league').value)&&m.teams.some(t=>t.toLowerCase().includes(filter)));
+  const live=matches.filter(m=>m.status==='live').sort((a,b)=>(b.verified||0)-(a.verified||0));
   const rest=matches.filter(m=>m.status!=='live').sort((a,b)=>done?b.start-a.start:a.start-b.start);
   let html='';
   if(!done){
@@ -97,6 +98,15 @@ function render(){
 function update(value){
   if(!value?.matches?.length||!value.updated||value.updated<=data?.updated)return;
   data=value;
+  if(watch.open && watch.dataset.channel){
+    const onAir=data.matches.find(m=>m.status==='live'&&m.links?.includes(watch.dataset.channel));
+    if(onAir&&onAir.room!==watch.dataset.room){
+      closeChat();
+      watch.dataset.room=onAir.room;
+      watch.querySelector('strong').textContent=onAir.teams.join('  —  ');
+      closeChat=startChat(onAir.room);
+    }
+  }
   showRadar();
   logos=new Map((value.logos||[]).map(l=>[l.name,l]));
   const prior=$('league').value;
@@ -129,6 +139,8 @@ $('board').onclick=e=>{
   const room=link.closest('article').dataset.room;
   const match=data.matches.find(m=>m.room===room);
   watch.querySelector('strong').textContent=match?.teams.join('  —  ')||'Deadlock';
+  watch.dataset.channel=channel&&!channel.startsWith('videos/')?link.href:'';
+  watch.dataset.room=room;
   closeChat=startChat(room);
   watch.querySelector('a').href=link.href;watch.showModal();
 };
@@ -234,6 +246,7 @@ async function showRadar(){
   const room=location.hash.match(/^#live\/([a-f0-9]{24})$/)?.[1];
   if(!room||!data){radarActive?.close();radarActive=null;return;}
   const match=data.matches.find(m=>m.room===room);
+  if(match&&match.status!=='live'){location.hash='schedule';return;}
   if(!match){if(radarActive)radarActive.update(null);return;}
   if(radarActive?.room===room){radarActive.update(match);return;}
   radarActive?.close();radarActive=null;

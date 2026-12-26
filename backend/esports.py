@@ -123,6 +123,7 @@ async def run(client, site, deadline):
         await asyncio.sleep(delay)
         try:
             data = await collect(client)
+            await verify_streams(client, data, last)
             try:
                 from .live_series import enrich
                 await enrich(client, data, API, HEADERS)
@@ -142,3 +143,79 @@ async def run(client, site, deadline):
         except Exception as exc:
             log.warning("Match feed refresh failed: %s", exc)
             delay = min(900, max(120, delay*2))
+
+
+def title_match(rows, title):
+    """Require one unambiguous pair on this specific channel."""
+    found = []
+    for row in rows:
+        teams = row["teams"]
+        if any(t.casefold() in {"tbd","unknown","bye"} or len(t)<2 for t in teams):
+            continue
+        hits = [re.search(r"(?<!\w)" + r"[\s_-]+".join(map(re.escape,t.split())) + r"(?!\w)", title, re.I) for t in teams]
+        if not all(hits):
+            continue
+        first, second = sorted(hits,key=lambda h:h.start())
+        if first.end()>second.start():
+            continue
+        middle = title[first.end():second.start()].strip()
+        score = re.fullmatch(r"[\[(]?\s*(\d)\s*[:\-]\s*(\d)\s*[\])]?",middle)
+        if not score and not re.fullmatch(r"(?:vs?\.?|versus|[-—–⚔])",middle,re.I):
+            continue
+        scores = list(score.groups()) if score else None
+        if scores and first is hits[1]:
+            scores.reverse()
+        found.append((row,scores))
+    return found[0] if len(found)==1 else (None,None)
+
+
+async def verify_streams(client, feed, last):
+    now = feed["updated"]
+    pending = {r["room"] for r in last.get("matches",[]) if r.get("status")=="pending"}
+    groups = {}
+    for row in feed["matches"]:
+        if row["room"] in pending and row["status"]!="done":
+            row["status"]="pending"
+        if row["status"]=="done" or not -1800 <= now-row["start"] <= 6*3600:
+            continue
+        for link in row.get("links",[]):
+            channel = re.fullmatch(r"https://(?:www\.)?twitch\.tv/(\w{2,30})/?",link,re.I)
+            if channel:
+                groups.setdefault(channel[1].lower(),[]).append(row)
+                break
+    prior = {m["room"]:m for m in last.get("matches",[]) if m.get("verified")}
+    async def check(channel, rows):
+        try:
+            async def read(method):
+                response = await client.get(f"https://decapi.me/twitch/{method}/{channel}",timeout=6)
+                response.raise_for_status()
+                return response.text.strip()
+            uptime,title = await asyncio.gather(read("uptime"),read("title"))
+            if "offline" in uptime.lower():
+                for row in rows:
+                    if row["status"]=="live":
+                        row["status"]="pending"
+                return
+            if not re.search(r"\d+ (?:day|hour|minute|second)",uptime):
+                raise ValueError("unavailable uptime")
+            current,scores = title_match(rows,title)
+            if not current:
+                raise ValueError("unmatched title")
+            current["verified"]=now
+        except Exception as exc:
+            log.warning("Stream verification unavailable for %s: %s",channel,type(exc).__name__)
+            current = next((r for r in rows if now-prior.get(r["room"],{}).get("verified",0)<300),None)
+            if not current:
+                return
+            old = prior[current["room"]]
+            current["verified"]=old["verified"]
+            scores=old["scores"]
+        current["status"]="live"
+        if scores and (not all(current["scores"]) or sum(map(int,scores))>sum(int(s) for s in current["scores"] if s.isdigit())):
+            current["scores"]=scores
+        for row in rows:
+            if row is current:
+                continue
+            if row["status"]=="live" or (row["start"]<current["start"] and row["event"]==current["event"]):
+                row["status"]="pending"
+    await asyncio.gather(*(check(c,rows) for c,rows in list(groups.items())[:10]))

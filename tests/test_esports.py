@@ -44,3 +44,25 @@ class Chat(unittest.IsolatedAsyncioTestCase):
         chat.rooms[room][key]["at"]-=181
         await chat.prune(site,client)
         site.delete.assert_awaited_once_with(client,"live/matchChats/"+room)
+
+
+class Broadcast(unittest.IsolatedAsyncioTestCase):
+    async def test_handoff_and_final(self):
+        import httpx
+        from backend.esports import verify_streams
+        def respond(request):
+            return httpx.Response(200,text="3 hours" if "uptime" in request.url.path else "Echo Team [1:0] Headcrabs | BO2")
+        def feed():
+            return dict(updated=10000,matches=[dict(room=team,teams=["Headcrabs",team],event="Cup",start=start,status=status,
+                links=["https://www.twitch.tv/test"],scores=["",""]) for team,start,status in
+                [("Russya555",2000,"live"),("Echo Team",9000,"next")]])
+        async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
+            data=feed()
+            await verify_streams(client,data,{})
+            self.assertEqual([r["status"] for r in data["matches"]],["pending","live"])
+            self.assertEqual(data["matches"][1]["scores"],["0","1"])
+            fresh=feed()
+            fresh["matches"][0].update(status="done",scores=["1","1"])
+            await verify_streams(client,fresh,data)
+            self.assertEqual(fresh["matches"][0]["status"],"done")
+            self.assertEqual(fresh["matches"][0]["scores"],["1","1"])
