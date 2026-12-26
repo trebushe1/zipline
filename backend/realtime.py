@@ -62,3 +62,18 @@ class Realtime:
         except Exception:
             log.exception("firebase get %s failed", path)
             return None
+
+    async def create_once(self, client: httpx.AsyncClient, path: str, data) -> bool:
+        """Atomically claim an absent key across all GitHub Actions runners."""
+        resp = await client.put(
+            f"{config.FIREBASE_DB_URL}/{path}.json", json=data, timeout=15,
+            headers={"Authorization": f"Bearer {await self._token()}", "If-Match": "null_etag"})
+        if resp.status_code == 412:
+            return False
+        resp.raise_for_status()
+        return True
+
+    async def delete(self, client: httpx.AsyncClient, path: str) -> None:
+        resp = await client.delete(f"{config.FIREBASE_DB_URL}/{path}.json", timeout=15,
+                                   headers={"Authorization": f"Bearer {await self._token()}"})
+        resp.raise_for_status()

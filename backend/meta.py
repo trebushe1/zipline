@@ -32,7 +32,7 @@ DAY = 86_400
 WINDOW = 7 * DAY
 REFRESH_SECONDS = 3 * 3600
 FIREBASE_PATH = "live/meta"
-STATE = config.ROOT / "data" / "meta_state.json"  # which posts went out; local, not in git
+LAST_LEGACY_POST = 6940  # already delivered by the old runner-local tracker
 HEROES = config.ROOT / "data" / "heroes" / "index.json"
 ITEMS = config.ROOT / "data" / "items" / "index.json"
 PATCHES = config.ROOT / "data" / "patches" / "index.json"
@@ -216,21 +216,37 @@ def weekly_post(meta: dict) -> str:
     return "\n".join(lines)
 
 
-async def send_drafts(client: httpx.AsyncClient, meta: dict) -> None:
+async def send_once(client, site, key: str, text: str) -> None:
+    # Reserve before calling Telegram. A runner restart or a competing worker
+    # must not resend a message whose delivery outcome is unknown.
+    path = f"metaDeliveries/{key}"
+    if not await site.create_once(client, path, {"reserved": {".sv": "timestamp"}}):
+        log.info("meta post already reserved: %s", key)
+        return
+    if await telegram.send(client, text):
+        await site.put(client, path, {"sent": {".sv": "timestamp"}})
+        log.info("meta post delivered: %s", key)
+    else:
+        # Telegram returned a rejection. A later refresh can try again.
+        await site.delete(client, path)
+
+
+async def send_drafts(client: httpx.AsyncClient, meta: dict, site) -> None:
     if not telegram.enabled():
         return
-    state = read_json(STATE, {})
+    if not site or not site.enabled:
+        log.warning("Meta posts paused: no shared delivery store")
+        return
     now = time.gmtime()
-    age = (time.time() * 1000 - p["time"]) / 1000 if (p := meta.get("patch")) else 0
-    if p and PATCH_POST_AFTER <= age < PATCH_POST_UNTIL and p["build"] not in state.get("patches", []):
-        if await telegram.send(client, patch_post(meta)):
-            state.setdefault("patches", []).append(p["build"])
-    week = time.strftime("%G-W%V", now)
-    if (now.tm_wday, now.tm_hour) >= WEEKLY_POST and now.tm_wday == WEEKLY_POST[0] and state.get("week") != week:
-        if await telegram.send(client, weekly_post(meta)):
-            state["week"] = week
-    STATE.parent.mkdir(parents=True, exist_ok=True)
-    STATE.write_text(json.dumps(state), "utf-8")
+    p = meta.get("patch")
+    if p and PATCH_POST_AFTER <= time.time() - p["time"] / 1000 < PATCH_POST_UNTIL:
+        build = int(p["build"])
+        if build > LAST_LEGACY_POST:
+            await send_once(client, site, f"patch/{build}", patch_post(meta))
+        else:
+            log.info("Skipping previously delivered patch %d", build)
+    if now.tm_wday == WEEKLY_POST[0] and now.tm_hour >= WEEKLY_POST[1]:
+        await send_once(client, site, time.strftime("weekly/%G-W%V", now), weekly_post(meta))
 
 
 async def run(client: httpx.AsyncClient, live_site=None, deadline: float = math.inf) -> None:
@@ -239,7 +255,7 @@ async def run(client: httpx.AsyncClient, live_site=None, deadline: float = math.
             meta = await compute(client)
             if live_site and live_site.enabled:
                 await live_site.put(client, FIREBASE_PATH, meta)
-            await send_drafts(client, meta)
+            await send_drafts(client, meta, live_site)
             log.info("meta refreshed: %s heroes, %s items, patch %s", len(meta["heroes_all"]), len(meta["items"]),
                      (meta.get("patch") or {}).get("build"))
         except Exception:

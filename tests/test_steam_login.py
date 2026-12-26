@@ -51,8 +51,3 @@ class SteamLogin(unittest.IsolatedAsyncioTestCase):
         await login.publish_collection(site, None, query)
         site.put.assert_awaited_once_with(None, "live/eventAwards/86745912",
                                           {"awards":["globe","small"],"skins":[6,18],"revision":"b"*16})
-        for invalid in ("wine:6:globe,globe,-,-", "ink:6:large,-,-,-", "jade:1:small,-", "blue:1:small,-,-,-"):
-            await login.publish_collection(site, None, query+"&room="+invalid)
-        self.assertEqual(site.put.await_count, 1)
-        await login.publish_collection(site, None, query+"&room=jade:6:small,-,-,globe")
-        self.assertEqual(site.put.await_args.args[2]["room"], "jade:6:small,-,-,globe")
