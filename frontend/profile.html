@@ -81,6 +81,11 @@
 #w-reel .w-prize svg{filter:drop-shadow(0 0 11px var(--tone))}
 #winter summary:focus-visible,#winter button:focus-visible{outline:3px solid #ffdf97;outline-offset:-3px}
 @media(prefers-reduced-motion:reduce){.w-spinning .w-marquee{animation:none}}
+#inventory{width:min(310px,100%);margin-inline:auto}
+#inventory section{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin:6px 0}
+#inventory span{display:grid;place-items:center;background:#142421;box-shadow:inset 0 0 0 1px #52605a;aspect-ratio:1;border-radius:6px;color:#51645e;overflow:hidden}
+#inventory img{width:100%;height:100%;object-fit:contain}
+#inventory footer{font:600 13px/1.3 system-ui}
 </style>
 </head>
 <body>
@@ -117,6 +122,7 @@
     <div><small id="tagline">DEADLOCK / ПРОФИЛЬ ИГРОКА</small>
     <h1 id="nickname">Мои матчи</h1><span id="w-medal" role="img"></span>
     <div id="account">История игр, любимые герои и процент побед</div></div>
+    <aside id="inventory" hidden aria-label="Инвентарь профиля"></aside>
     <div class="actions">
       <button class="btn" id="signin">Войти через Steam</button>
       <button class="btn" id="logout" hidden>Выйти</button>
@@ -409,11 +415,28 @@ function prize(row){
   if(!/^[a-f0-9]{32}$/.test(row?.claim))return -1;
   return items.findIndex(b=>b.key===row.item);
 }
+function inventory(id=-1,label=''){
+  const box=el('inventory'),item=items[id];
+  box.hidden=!/^SteamID 765\d{14}$/.test(el('account').textContent);
+  box.innerHTML='<small>Инвентарь</small><section>'+Array.from({length:12},(_,i)=>
+    i===0&&item?`<span title="${item.name} · ${item.level} · ${item.buff}" style="border:2px solid ${item.tone};background:${{weapon:'#ad692e',spirit:'#79569f',vitality:'#52833a'}[item.slot]}"><img src="items/thumbs/${item.key}.webp" alt="${item.name}"></span>`:'<span aria-hidden="true">·</span>'
+  ).join('')+'</section><footer>'+(item?item.name+' · '+item.buff:label)+'</footer>';
+}
+async function publicInventory(token){
+  const steam=el('account').textContent.match(/^SteamID (765\d{14})$/)?.[1];
+  if(!steam)return;
+  try{
+    const db=(await json('patches/realtime.json')).realtimeUrl;
+    const row=await json(db+'/live/itemCases/'+(BigInt(steam)-76561197960265728n)+'.json');
+    if(token===activeSpin)inventory(prize(row));
+  }catch{if(token===activeSpin)inventory(-1,'Инвентарь недоступен')}
+}
 function receive(row){
   const id=prize(row);
   if(id<0)throw Error();
   used=true;ready=false;
   if(state.claim!==row.claim){state.counts[id]++;state.claim=row.claim;save()}
+  inventory(id);
   ribbon([3,5,11,id,8,6,14]);slide(3);
   drop.textContent='Стартовый кейс открыт · '+items[id].name+' · '+items[id].buff;
   display();
@@ -443,7 +466,9 @@ function sync(){
   panel.classList.remove('w-spinning');
   panel.hidden=!user&&el('account').textContent.startsWith('SteamID ');
   ribbon([3,5,11,0,8,6,14]);slide(3);
+  inventory();
   if(!user){
+    publicInventory(activeSpin);
     medal.replaceChildren();book.replaceChildren();openButton.disabled=true;
     openButton.textContent='Войди через Steam';drop.textContent='Открой свой профиль через кнопку входа выше.';
     el('w-progress').textContent='Только для своего профиля';
@@ -531,6 +556,7 @@ async function spin(){
     if(t<1){frame=requestAnimationFrame(step);return}
     reel.children[33].classList.add('w-prize');
     busy=false;panel.classList.remove('w-spinning');
+    inventory(id);
     drop.style.color=b.tone;
     drop.textContent=(isNew?'Новый предмет':'Повтор')+' · '+b.name+' '+b.buff+' · '+b.level;
     const f=[580,740,900,1050][b.tier];
@@ -554,7 +580,7 @@ const watcher=new MutationObserver(sync);
 for(const id of ['account','tagline','logout'])watcher.observe(el(id),{childList:true,subtree:true,attributes:true,attributeFilter:['hidden']});
 window.addEventListener('storage',e=>{
   if(e.key==='zipline.steam' || e.key==='zipline.proof'||e.key===null){location.reload();return}
-  if(!busy&&owner&&e.key===storeKey(owner)){state=read(owner);display();if(state.claim){used=true;ready=false;display()}}
+  if(!busy&&owner&&e.key===storeKey(owner)){state=read(owner);display();if(state.claim){used=true;ready=false;inventory(state.counts.findIndex(Boolean));display()}}
 });
 function jump(){if(location.hash==='#winter'){panel.open=true;panel.scrollIntoView({block:'start'});}}
 window.addEventListener('hashchange',jump);
