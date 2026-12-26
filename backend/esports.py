@@ -123,6 +123,19 @@ async def run(client, site, deadline):
         await asyncio.sleep(delay)
         try:
             data = await collect(client)
+            try:
+                from .live_series import enrich
+                await enrich(client, data, API, HEADERS)
+            except Exception as exc:
+                log.warning("Match details unavailable: %s", exc)
+                prior = {m["room"]:m for m in last.get("matches",[]) if m.get("room")}
+                for m in data["matches"]:
+                    old = prior.get(m["room"], {})
+                    if m["status"] == "live" and m["scores"] == old.get("scores"):
+                        for field in ("map","rosters"):
+                            if field in old:
+                                m.setdefault(field,old[field])
+            last = data
             if not await site.put(client, PATH, data):
                 raise RuntimeError("esports feed write failed")
             delay = 60
