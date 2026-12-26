@@ -83,12 +83,25 @@
 @media(prefers-reduced-motion:reduce){.w-spinning .w-marquee{animation:none}}
 #inventory{width:min(310px,100%);margin-inline:auto}
 #inventory section{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin:6px 0}
-#inventory span{display:grid;place-items:center;background:#142421;box-shadow:inset 0 0 0 1px #52605a;aspect-ratio:1;border-radius:6px;color:#51645e;overflow:hidden}
+#player .gear-slot{width:100%;min-width:0;padding:0;border:0;cursor:pointer;display:grid;place-items:center;background:#142421;box-shadow:inset 0 0 0 1px #52605a;aspect-ratio:1;border-radius:6px;color:#51645e;overflow:hidden}
 #inventory img{width:100%;height:100%;object-fit:contain}
 #inventory footer{font:600 13px/1.3 system-ui}
 .case-icon{box-sizing:border-box;aspect-ratio:1;object-fit:contain;border:2px solid;border-radius:12%;display:block}
 #winter #w-all{margin-top:16px}
 #winter #w-all[hidden],#winter .w-card[hidden]{display:none}
+.profile-tabs{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:24px 0}
+.profile-tabs #modes{margin:0}
+#chest-tab{margin-left:auto;padding:10px}
+#player #chest-tab[aria-pressed=true]{background:var(--slab);color:white}
+#player #stats.stash-open,#player #chest[hidden],#player #chest-tab[hidden]{display:none}
+
+#player:has(#chest:not([hidden])) #modes button{background:transparent;color:inherit}
+#chest{padding:20px}
+#chest-grid{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:7px;max-width:800px;margin:18px auto}
+#player .gear-slot img{width:100%;height:auto;pointer-events:none}
+#player .gear-slot[draggable=true]{cursor:grab}
+#player .gear-slot:is(:hover,:focus-visible,[aria-pressed=true]){outline:2px solid #e6b15a;outline-offset:1px;color:#ffe4a0}
+@media(max-width:640px){#chest-grid{grid-template-columns:repeat(5,minmax(0,1fr))}}
 </style>
 </head>
 <body>
@@ -159,8 +172,10 @@
     <input required id="sid" maxlength="96" placeholder="SteamID64, ссылка /profiles/ или ID игрока">
     <button class="btn">Посмотреть</button>
   </form>
+  <div class="profile-tabs"><div id="modes" aria-label="Режим игры"></div>
+    <button class="btn" type="button" id="chest-tab" aria-controls="chest" aria-pressed="false" hidden>Сундук</button></div>
+  <section class="panel" id="chest" hidden><h2>Сундук</h2><p id="chest-note" role="status"></p><div id="chest-grid"></div></section>
   <div id="stats" hidden>
-    <div id="modes" aria-label="Режим игры"></div>
     <section id="metrics" class="panel"></section>
     <section id="awards"></section>
     <section class="history-grid">
@@ -428,12 +443,86 @@ function prize(row){
   if(!/^[a-f0-9]{32}$/.test(row?.claim))return -1;
   return items.findIndex(b=>b.key===row.item);
 }
-function inventory(id=-1,label=''){
-  const box=el('inventory'),item=items[id];
-  box.hidden=!/^SteamID 765\d{14}$/.test(el('account').textContent);
-  box.innerHTML='<small>Инвентарь</small><section>'+Array.from({length:12},(_,i)=>
-    i===0&&item?`<span title="${item.name} · ${item.level} · ${item.buff}" style="border:2px solid ${item.tone};background:${{weapon:'#ad692e',spirit:'#79569f',vitality:'#52833a'}[item.slot]}"><img src="items/thumbs/${item.key}.webp" alt="${item.name}"></span>`:'<span aria-hidden="true">·</span>'
-  ).join('')+'</section><footer>'+(item?item.name+' · '+item.buff:label)+'</footer>';
+const chest=el('chest'),tab=el('chest-tab'),gear=el('inventory'),grid=el('chest-grid');
+let reward=-1,position=0,picked=false,moving=false,dragSource=null;
+function toggleChest(show){
+  if(show)panel.open=false;
+  chest.hidden=!show;tab.setAttribute('aria-pressed',String(show));
+  el('stats').classList.toggle('stash-open',show);
+}
+tab.onclick=()=>{toggleChest(chest.hidden);if(!chest.hidden)gear.scrollIntoView({block:'start'})};
+el('modes').addEventListener('click',()=>toggleChest(false));
+function cells(start,total){
+  return Array.from({length:total},(_,i)=>{
+    const slot=start+i,active=slot===position&&reward>=0;
+    const label=(start?'Инвентарь ':'Сундук ')+(i+1)+(active?' · '+items[reward].name+' · '+items[reward].buff:'');
+    return `<button type="button" class="gear-slot" data-slot="${slot}" aria-label="${label}" title="${label}" aria-pressed="${active&&picked}" draggable="${!!owner&&active&&!moving}" ${!owner||moving?'disabled':''}>${active?art(reward):'·'}</button>`;
+  }).join('');
+}
+function paintGear(message=''){
+  const equipped=position>=40&&reward>=0;
+  gear.innerHTML='<small>Инвентарь</small><section>'+cells(40,12)+'</section><footer role="status"></footer>';
+  grid.innerHTML=owner?cells(0,40):'';
+  const hint=message||(picked?'Выбери свободную ячейку':moving?'Сохраняем…':'');
+  gear.querySelector('footer').textContent=hint||(equipped?items[reward].name:'');
+  el('chest-note').textContent=hint||(reward<0?'Здесь появится предмет из кейса.':equipped?'Выбери надетый предмет и нажми на ячейку сундука, чтобы снять его.':items[reward].name+' · Перетащи предмет в инвентарь или нажми на него и выбери ячейку сверху.');
+  tab.textContent='Сундук · '+(reward>=0&&!equipped?1:0)+'/40';
+}
+function inventory(id=-1,slot=0,label=''){
+  reward=id;position=Number.isInteger(slot)&&slot>=0&&slot<52?slot:0;
+  picked=moving=false;dragSource=null;
+  gear.hidden=!/^SteamID 765\d{14}$/.test(el('account').textContent);
+  tab.hidden=!owner;
+  paintGear(label);
+}
+async function moveItem(slot){
+  if(!owner||owner!==identity()||moving||busy||reward<0||!Number.isInteger(slot)||slot<0||slot>=52||slot===position)return;
+  const token=activeSpin,user=owner,old=position;
+  position=slot;picked=false;moving=true;paintGear();
+  let path;
+  try{
+    const auth=await credentials(user);path=auth.path;
+    if(token!==activeSpin)return;
+    const query=new URLSearchParams({state:auth.secret,equip:state.claim,slot:String(slot)});
+    const res=await fetch(auth.db+'/steamLogin/inbox/'+random(16).toString(16)+'.json',{method:'PUT',body:JSON.stringify(query.toString()),signal:AbortSignal.timeout(9000)});
+    if(!res.ok)throw Error();
+    for(let i=0;i<12;i++){
+      await new Promise(resolve=>setTimeout(resolve,1000));
+      if(token!==activeSpin)return;
+      const row=await json(path);
+      if(token!==activeSpin)return;
+      if(row?.claim===state.claim&&row.slot===slot){moving=false;paintGear();return}
+    }
+    throw Error();
+  }catch{
+    if(token!==activeSpin)return;
+    position=old;moving=false;paintGear('Не удалось подтвердить перенос. Обнови страницу.');
+  }
+}
+for(const area of [grid,gear]){
+  const target=e=>e.target.closest('[data-slot]');
+  area.addEventListener('click',e=>{
+    if(!target(e)||moving||!owner||reward<0)return;
+    const slot=Number(target(e).dataset.slot);
+    if(slot===position){
+      picked=!picked;paintGear();
+      if(picked){
+        toggleChest(true);
+        (position<40?gear:chest).scrollIntoView({block:'nearest'});
+      }
+    }else if(picked)moveItem(slot);
+  });
+  area.addEventListener('dragstart',e=>{
+    if(!owner||moving||reward<0||!target(e)||Number(target(e).dataset.slot)!==position){e.preventDefault();return}
+    dragSource=position;e.dataTransfer.setData('text/plain',String(position));e.dataTransfer.effectAllowed='move';
+    toggleChest(true);
+  });
+  area.addEventListener('dragover',e=>{if(dragSource!==null&&target(e))e.preventDefault()});
+  area.addEventListener('dragend',()=>{dragSource=null});
+  area.addEventListener('drop',e=>{
+    e.preventDefault();
+    if(dragSource===position&&target(e)){dragSource=null;moveItem(Number(target(e).dataset.slot))}
+  });
 }
 async function publicInventory(token){
   const steam=el('account').textContent.match(/^SteamID (765\d{14})$/)?.[1];
@@ -441,15 +530,15 @@ async function publicInventory(token){
   try{
     const db=(await json('patches/realtime.json')).realtimeUrl;
     const row=await json(db+'/live/itemCases/'+(BigInt(steam)-76561197960265728n)+'.json');
-    if(token===activeSpin)inventory(prize(row));
-  }catch{if(token===activeSpin)inventory(-1,'Инвентарь недоступен')}
+    if(token===activeSpin)inventory(prize(row),row?.slot);
+  }catch{if(token===activeSpin)inventory(-1,0,'Инвентарь недоступен')}
 }
 function receive(row){
   const id=prize(row);
   if(id<0)throw Error();
   used=true;ready=false;
   if(state.claim!==row.claim){state.counts[id]++;state.claim=row.claim;save()}
-  inventory(id);
+  inventory(id,row.slot);
   ribbon([3,5,11,id,8,6,14]);slide(3);
   drop.textContent='Стартовый кейс открыт · '+items[id].name+' · '+items[id].buff;
   display();
@@ -480,7 +569,7 @@ function sync(){
   panel.classList.remove('w-spinning');
   panel.hidden=!user&&el('account').textContent.startsWith('SteamID ');
   ribbon([3,5,11,0,8,6,14]);slide(3);
-  inventory();
+  toggleChest(false);inventory();
   if(!user){
     publicInventory(activeSpin);
     medal.replaceChildren();book.replaceChildren();openButton.disabled=true;
@@ -570,9 +659,9 @@ async function spin(){
     if(t<1){frame=requestAnimationFrame(step);return}
     reel.children[33].classList.add('w-prize');
     busy=false;panel.classList.remove('w-spinning');
-    inventory(id);
+    inventory(id,row.slot);
     drop.style.color=b.tone;
-    drop.textContent=(isNew?'Новый предмет':'Повтор')+' · '+b.name+' '+b.buff+' · '+b.level;
+    drop.textContent=(isNew?'Новый предмет':'Повтор')+' · '+b.name+' '+b.buff+' · '+b.level+' · В сундуке';
     const f=[580,740,900,1050][b.tier];
     chime(f,.58,.075);chime(f*2.71,.32,.022);chime(f*1.006,.72,.034);
     if(b.tier===3)chime(f*3.86,1.2,.018);
@@ -594,7 +683,7 @@ const watcher=new MutationObserver(sync);
 for(const id of ['account','tagline','logout'])watcher.observe(el(id),{childList:true,subtree:true,attributes:true,attributeFilter:['hidden']});
 window.addEventListener('storage',e=>{
   if(e.key==='zipline.steam' || e.key==='zipline.proof'||e.key===null){location.reload();return}
-  if(!busy&&owner&&e.key===storeKey(owner)){state=read(owner);display();if(state.claim){used=true;ready=false;inventory(state.counts.findIndex(Boolean));display()}}
+  if(!busy&&owner&&e.key===storeKey(owner)){state=read(owner);display();if(state.claim){used=true;ready=false;check(owner,activeSpin);display()}}
 });
 function jump(){if(location.hash==='#winter'){panel.open=true;panel.scrollIntoView({block:'start'});}}
 window.addEventListener('hashchange',jump);
