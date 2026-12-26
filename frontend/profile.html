@@ -111,6 +111,18 @@
 #friend-note:not(:empty){margin-top:8px}
 .friends-box a{color:inherit;text-decoration:underline;text-underline-offset:3px}
 #public-list a{padding:8px}
+
+.history-grid>aside{min-width:0}
+#player .friends-box{padding:14px;margin-top:24px;overflow-wrap:anywhere}
+#friend-form>*{flex:1 1 160px}
+#friend-form #friend-id{width:100%;box-sizing:border-box}
+.friends-box .friend-row a{flex:1 1 120px;min-width:0}
+.friends-box .friend-row button{font-size:12px;padding:7px}
+#public-list{align-items:stretch;flex-direction:column}
+#public-list a{padding:8px 0;border-top:1px solid var(--line)}
+.friends-box a{display:flex;align-items:center;gap:14px;min-width:0}
+.friends-box a img{width:44px;height:44px;border-radius:50%;object-fit:cover;flex:none}
+.friends-box a span{min-width:0;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -176,13 +188,6 @@
   </div>
 </details>
   <div id="notice" role="status"></div>
-  <section class="panel friends-box" id="friends" hidden>
-    <div class="friend-row"><h2>Друзья Zipline</h2><small id="my-id"></small></div>
-    <form id="friend-form"><input id="friend-id" inputmode="numeric" required maxlength="17" placeholder="ID игрока или SteamID64" aria-label="ID игрока или SteamID64"><button class="btn">Добавить в друзья</button></form>
-    <small>Друзья видны всем. Заявки видны только вам двоим.</small>
-    <div role="status" id="friend-note"></div><div id="friend-list"></div>
-  </section>
-  <section class="panel friends-box" id="public-friends" hidden><h2>Друзья Zipline</h2><div id="public-list"></div></section>
   <form id="lookup">
     <label for="sid">Открыть публичную статистику</label>
     <input required id="sid" maxlength="96" placeholder="SteamID64, ссылка /profiles/ или ID игрока">
@@ -196,13 +201,21 @@
     <section class="history-grid">
       <div><h2>История матчей</h2><div id="games"></div>
       <button class="btn" id="more">Показать ещё</button></div>
-      <aside><h2>Частые герои</h2><div id="picks"></div></aside>
+      <aside><h2>Частые герои</h2><div id="picks"></div>
+  <section class="panel friends-box" id="friends" hidden>
+    <div class="friend-row"><h2>Друзья Zipline</h2><small id="my-id"></small></div>
+    <form id="friend-form"><input id="friend-id" inputmode="numeric" required maxlength="17" placeholder="ID игрока или SteamID64" aria-label="ID игрока или SteamID64"><button class="btn">Добавить в друзья</button></form>
+    <small>Друзья видны всем. Заявки видны только вам двоим.</small>
+    <div role="status" id="friend-note"></div><div id="friend-list"></div>
+  </section>
+  <section class="panel friends-box" id="public-friends" hidden><h2>Друзья Zipline</h2><div id="public-list"></div></section>
+      </aside>
     </section>
     <p>Источник — Deadlock API. Учитываются доступные матчи. Если личный результат не указан, учитывается победа команды. Рейтинговые игры выделены по отметкам API.</p>
   </div>
 </main>
 
-<script type="module" src="profile.js?v=friends1"></script>
+<script type="module" src="profile.js?v=friends2"></script>
 <script type="module">
 // Standard shop snapshot 6965. Keep in sync with CASE_TIERS.
 const catalog=[["upgrade_close_range","Close Quarters","weapon",0],
@@ -586,7 +599,7 @@ async function publicFriends(token){
     const data=await json(db+'/live/friends/u'+(BigInt(steam)-76561197960265728n)+'.json');
     if(token!==activeSpin)return;
     const ids=Object.keys(data||{}).filter(k=>/^u[1-9]\d{0,9}$/.test(k)&&data[k]===true).map(k=>k.slice(1));
-    list.innerHTML=ids.map(id=>`<a href="?player=${id}">Игрок ${id} ↗</a>`).join('')||'Пока нет друзей в Zipline.';
+    list.innerHTML=ids.map(id=>`<a href="?player=${id}">Steam · ${id} ↗</a>`).join('')||'Пока нет друзей в Zipline.';
   }catch{if(token===activeSpin)list.textContent='Не удалось загрузить друзей.'}
 }
 function sync(){

@@ -154,7 +154,7 @@ function draw(){
     if(!groups.has(m.hero_id)) groups.set(m.hero_id,[]);
     groups.get(m.hero_id).push(m);
   }
-  $('picks').innerHTML=[...groups].sort((a,b)=>b[1].length-a[1].length).slice(0,6).map(([id,list])=>
+  $('picks').innerHTML=[...groups].sort((a,b)=>b[1].length-a[1].length).slice(0,5).map(([id,list])=>
     `<div class="pick">${hero(id)}<small>Матчей · ${list.length}</small></div><b>${pct(list)[2]}</b></div>`).join('')||'Пока нет данных';
   $('games').innerHTML=rows.slice(0,limit).map(m=>{
     const result=outcome(m), duration=Number(m.match_duration_s);
@@ -169,7 +169,11 @@ $('modes').onclick=e=>{if(e.target.dataset.mode){selected=Number(e.target.datase
 $('more').onclick=()=>{limit+=15;draw();};
 async function load(steam,verified=false){
   const id=Number(BigInt(steam)-base), seq=++request;
-  $('stats').hidden=$('avatar').hidden=true;
+  $('avatar').hidden=true;
+  $('stats').hidden=false;
+  $('picks').textContent='Загружаем героев…';
+  for(const key of ['games','metrics','modes']) $(key).replaceChildren();
+  $('more').hidden=true;
   if(!verified) history.replaceState(null,'',page+'?player='+id);
   $('nickname').textContent='Игрок '+id;
   $('account').textContent='SteamID '+steam;
@@ -190,6 +194,7 @@ async function load(steam,verified=false){
     $('stats').hidden=false;
     message(matches.length?'':'История пуста или недоступна в Deadlock API.');
   }catch(err){
+    if(seq===request) $('picks').textContent='Нет данных о героях';
     if(seq===request)message(err.message==='429'?'Лимит запросов исчерпан. Повторите позже.':'Не удалось получить историю. Проверьте ID или повторите позже.');
   }
 }
@@ -231,7 +236,7 @@ function setupFriends(db,key,profile){
       if(!group.length)return '';
       return '<h3>'+title+' · '+group.length+'</h3>'+group.map(([k])=>{
         const id=k.slice(1);
-        return `<div class="friend-row"><a href="?player=${id}">Игрок ${id} ↗</a>`+
+        return `<div class="friend-row"><a href="?player=${id}">Steam · ${id} ↗</a>`+
           actions[type].map(([action,label])=>`<button type="button" class="btn" data-action="${action}" data-id="${id}">${label}</button>`).join('')+'</div>';
       }).join('');
     }).join('');
@@ -281,4 +286,42 @@ function setupFriends(db,key,profile){
   }
   setInterval(refresh,20000);
   document.addEventListener('visibilitychange',refresh);
+}
+
+// Resolve by account_id because Steam can omit accounts or return them out of order.
+const steamNames=new Map();
+async function nameFriends(list){
+  const anchors=[...list.querySelectorAll('a[href^="?player="]')];
+  const idOf=a=>a.getAttribute('href').slice(8);
+  const ids=[...new Set(anchors.map(idOf).filter(id=>/^[1-9][0-9]{0,9}$/.test(id)&&!steamNames.has(id)))];
+  function paint(){
+    for(const a of anchors){
+      const id=idOf(a),name=steamNames.get(id);
+      if(name&&a.isConnected){
+        const img=document.createElement('img'),label=document.createElement('span');
+        img.alt='';img.loading='lazy';img.referrerPolicy='no-referrer';
+        img.onerror=()=>{img.onerror=null;img.src='assets/icon.png'};
+        img.src=/^https:\/\/avatars\.steamstatic\.com\//.test(name.avatar)?name.avatar:'assets/icon.png';
+        label.textContent=name.nick+' ↗';
+        a.replaceChildren(img,label);
+        a.title='ID '+id;
+      }
+    }
+  }
+  paint();
+  while(ids.length){
+    const batch=ids.splice(0,40);
+    try{
+      const players=await get(api+'steam?account_ids='+batch.join(','));
+      for(const player of players){
+        const id=String(player.account_id);
+        if(batch.includes(id)&&player.personaname?.trim())steamNames.set(id,{nick:player.personaname.trim(),avatar:player.avatarmedium||player.avatarfull||player.avatar});
+      }
+      paint();
+    }catch{ /* Links by ID remain usable if Steam data is unavailable. */ }
+  }
+}
+for(const list of [$('friend-list'),$('public-list')]){
+  new MutationObserver(()=>nameFriends(list)).observe(list,{childList:true});
+  nameFriends(list);
 }
