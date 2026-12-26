@@ -126,6 +126,10 @@ def export(last_poll: dict) -> None:
         shutil.copytree(HEROES, SITE / "heroes", ignore=shutil.ignore_patterns("deps.json", "models"))
     if ITEMS.exists():
         shutil.copytree(ITEMS, SITE / "items", ignore=shutil.ignore_patterns("deps.json", "loc_ru.json"))
+        from .meta import murmur2
+        items = json.loads((ITEMS / "index.json").read_text(encoding="utf-8"))["items"]
+        inventory = {murmur2(i["key"]): {k:i.get(k) for k in ("name","cost","thumb","icon","tier","slot")} for i in items}
+        (SITE / "items" / "radar.json").write_text(json.dumps(inventory), encoding="utf-8")
     status = {"demo": False, "collector": "live", "ingest": False,
               "lastPoll": last_poll, "pollSeconds": None,
               "realtimeUrl": config.FIREBASE_DB_URL or None}

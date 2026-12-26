@@ -110,3 +110,10 @@
 #clock b{font-size:27px;color:#ffbd52}#clock b:last-child{color:#7be0ff}
 #diff{font-size:14px}#trend{display:block;width:100%;height:58px}
 @media(max-width:600px){#draft img{width:18px;height:18px}#draft div{gap:2px}}
+.gear{display:grid;grid-template-columns:repeat(6,minmax(0,28px));gap:3px;margin:6px 0}
+.gear small{grid-column:1/-1}
+.member .gear img,.gear span{width:100%;height:auto;aspect-ratio:1;border-radius:4px;box-sizing:border-box;background:#28383c;border-bottom:2px solid #b082da;object-fit:contain}
+.member .gear .gear-weapon{background:#60451d;border-color:#ffc46d}
+.member .gear .gear-vitality{background:#294b37;border-color:#95d984}
+.member .gear img:hover{transform:scale(1.6);position:relative;z-index:2}
+@media(max-width:850px){.member:has(.gear){display:block}.member .gear img{width:100%;height:auto}}

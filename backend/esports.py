@@ -141,7 +141,7 @@ async def run(client, site, deadline):
                 signal=radar.get(m["room"],{})
                 if (m["status"]=="live" and not m.get("map",{}).get("game")
                         and signal.get("scores")==m["scores"] and time.time()-signal.get("updated",0)<165):
-                    m["map"]=signal["map"]
+                    m["map"]={**m.get("map",{}),**signal["map"]}
             last = data
             if not await site.put(client, PATH, data):
                 raise RuntimeError("esports feed write failed")

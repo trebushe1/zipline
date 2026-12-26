@@ -45,10 +45,11 @@ def parse_page(text, row):
         for number, body in re.findall(r"\|map(\d+)\s*=\s*\{\{Map\b(.*?)\}\}", part,re.S|re.I):
             fields = {k:v.strip() for k,v in re.findall(r"\|(\w+)\s*=([^|}\n]*)",body)}
             picks = [[fields.get(f"t{team}h{i}", "") for i in range(1,7)] for team in (1,2)]
+            banned=[v for k,v in fields.items() if v and re.fullmatch(r"t[12]b[0-9]+",k)]
             match = fields.get("matchid","")
-            if fields.get("winner") or not (any(picks[0]+picks[1]) or match):
+            if fields.get("winner") or not (any(picks[0]+picks[1]) or match or banned):
                 continue
-            maps.append({"number":int(number),"picks":picks,"side":fields.get("team1side",""),
+            maps.append({"banned":banned,"number":int(number),"picks":picks,"side":fields.get("team1side",""),
                          "game":int(match) if re.fullmatch(r"[1-9]\d{5,11}", match) else None})
         if len(maps)==1:
             row["map"] = maps[0]

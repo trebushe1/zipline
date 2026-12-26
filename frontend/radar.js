@@ -2,7 +2,7 @@
 // with explicit types so the broadcast can be consumed before it ends.
 const tables={
   CCitadelPlayerPawn:{id:'entity_index',controller:'m_hController',team:'m_iTeamNum',hp:'m_iHealth',maxhp:'m_iMaxHealth',cx:'CBodyComponent__m_cellX',cy:'CBodyComponent__m_cellY',vx:'CBodyComponent__m_vecX',vy:'CBodyComponent__m_vecY'},
-  CCitadelPlayerController:{id:'entity_index',hero:'m_PlayerDataGlobal__m_nHeroID',name:'m_iszPlayerName',kills:'m_PlayerDataGlobal__m_iPlayerKills',deaths:'m_PlayerDataGlobal__m_iDeaths',assists:'m_PlayerDataGlobal__m_iPlayerAssists',souls:'m_PlayerDataGlobal__m_iGoldNetWorth'},
+  CCitadelPlayerController:{id:'entity_index',hero:'m_PlayerDataGlobal__m_nHeroID',name:'m_iszPlayerName',kills:'m_PlayerDataGlobal__m_iPlayerKills',deaths:'m_PlayerDataGlobal__m_iDeaths',assists:'m_PlayerDataGlobal__m_iPlayerAssists',souls:'m_PlayerDataGlobal__m_iGoldNetWorth',items:'m_PlayerDataGlobal__m_vecUpgrades'},
   HeroKilledEvent:{id:'entindex_scorer',actor:'entindex_attacker',victim:'entindex_victim'},
   BossKilledEvent:{id:'entity_killer',victim:'entity_killed',mask:'objective_mask_change',team:'objective_team'},
   RejuvStatusEvent:{id:'player_pawn',team:'killing_team'},
@@ -21,6 +21,7 @@ const el=id=>document.getElementById(id);
 const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const key=s=>s.toLowerCase().replace(/[^a-z0-9]/g,'').replace(/^the/,'');
 const index=fetch('heroes/index.json').then(r=>r.json()).then(d=>d.heroes).catch(()=>[]);
+const shop=fetch('items/radar.json').then(r=>r.json()).catch(()=>({}));
 const objective=['Ядро','Страж','Страж','Страж','Страж','Ходок','Ходок','Ходок','Ходок','Покровитель','Святилище','Святилище','Страж базы','Страж базы','Страж базы','Страж базы'];
 const ref=n=>Number(n)&32767;
 const pct=v=>Math.max(1.5,Math.min(98.5,50+v*50/10752))+'%';
@@ -29,6 +30,22 @@ export function openRadar(initial,db){
   const sides=[...dialog.querySelectorAll('.lineup')];
   let match=initial, heroes=[],game=null,stream=null,last=0,dead=false,dirty=true,urn=null;
   const pawns=new Map(), people=new Map(), bosses=new Set(), pins=new Map(),events=[];
+  let inventory={};
+  shop.then(items=>{inventory=items;dirty=true;});
+  function build(items){
+    if(!Array.isArray(items))return '';
+    const cells=items.map(raw=>{
+      if(!/^[a-f0-9]{16}$/i.test(raw))return '';
+      const id=parseInt(raw.slice(0,8).match(/../g).reverse().join(''),16);
+      if(!id)return '';
+      const item=inventory[id];
+      if(!item)return '<span title="Предмет '+id+'">?</span>';
+      const label=esc((item.name?.ru||item.name?.en||item.name)+' · '+item.cost+' душ');
+      const path=item.thumb?'thumbs/'+encodeURIComponent(item.thumb):'icons/'+encodeURIComponent(item.icon);
+      return `<img class="gear-${esc(item.slot)}" title="${label}" alt="${label}" src="items/${path}">`;
+    }).join('');
+    return '<div class="gear">'+(cells||'<small>Нет предметов</small>')+'</div>';
+  }
   const hero=id=>heroes.find(h=>h.id===id);
   const icon=h=>h?.icon?`<img alt="" src="heroes/icons/${encodeURIComponent(h.icon)}">`:'';
   const player=id=>people.get(ref(pawns.get(ref(id))?.controller)&16383)||people.get(ref(id));
@@ -55,7 +72,8 @@ export function openRadar(initial,db){
     const pics=teams.map((rows,i)=>rows.length?rows.map(r=>r.h):(match.map?.picks?.[i]||[]).map(n=>heroes.find(h=>key(h.name)===key(n))));
     const faces=list=>list.map(h=>'<span title="'+esc(h?.name)+'">'+icon(h)+'</span>').join('');
     const draft=pics.some(p=>p.length)?'<div>Пики '+faces(pics[0])+' <em>·</em> '+faces(pics[1])+'</div>':'';
-    const html=draft+(bans.length?'<div class="bans">Баны '+faces(bans.map(hero))+'</div>':'');
+    const blocked=bans.length?bans.map(hero):(match.map?.banned||[]).map(n=>heroes.find(h=>key(h.name)===key(n))).filter(Boolean);
+    const html=draft+(blocked.length?'<div class="bans">Баны '+faces(blocked)+'</div>':'');
     if(el('draft').innerHTML!==html)el('draft').innerHTML=html;
     const t=seconds(tick);
     if(teams.some(side=>side.length!==6))return;
@@ -150,7 +168,7 @@ export function openRadar(initial,db){
         for(const {p,h,pawn} of rows){
           body+=`<div class="member">${icon(h)}<div><b>${esc(p.name)}</b><small>${esc(h.name)} · ${Math.max(0,Number(pawn.hp))} HP</small>
           <meter min="0" max="${Math.max(1,Number(pawn.maxhp))}" value="${Math.max(0,Number(pawn.hp))}"></meter>
-          <small>${Number(p.kills)} / ${Number(p.deaths)} / ${Number(p.assists)} · ${Number(p.souls).toLocaleString('ru-RU')}</small></div></div>`;
+          <small>${Number(p.kills)} / ${Number(p.deaths)} / ${Number(p.assists)} · ${Number(p.souls).toLocaleString('ru-RU')}</small>${build(p.items)}</div></div>`;
         }
       }else{
         body+=picks.map((n,j)=>`<div class="member">${icon(heroes.find(h=>key(h.name)===key(n)))}<div>${esc(match.map?.players?.[i]?.[j]||n)}${match.map?.players?.[i]?.[j]?`<small>${esc(n)}</small>`:''}</div></div>`).join('')||'<p>Ждём выбор героев</p>';
@@ -168,7 +186,7 @@ export function openRadar(initial,db){
   let discovered=null,base=initial;
   function update(m){
     base=m;
-    if(m?.status==="live"&&!m.map?.game&&discovered?.map?.game&&Date.now()/1000-discovered.updated<165&&JSON.stringify(m.scores)===JSON.stringify(discovered.scores))m={...m,map:discovered.map};
+    if(m?.status==="live"&&!m.map?.game&&discovered?.map?.game&&Date.now()/1000-discovered.updated<165&&JSON.stringify(m.scores)===JSON.stringify(discovered.scores))m={...m,map:{...m.map,...discovered.map}};
     if(dead)return;
     if(!m||m.status!=='live'){
       stop();status.textContent='Серия больше не отмечена как активная.';
