@@ -124,6 +124,7 @@ async def run(client, site, deadline):
         try:
             data = await collect(client)
             await verify_streams(client, data, last)
+            settle_series(data, last)
             try:
                 from .live_series import enrich
                 await enrich(client, data, API, HEADERS)
@@ -245,3 +246,26 @@ async def verify_streams(client, feed, last):
             if row["status"]=="live" or (row["start"]<current["start"] and row["event"]==current["event"]):
                 row["status"]="pending"
     await asyncio.gather(*(check(c,rows) for c,rows in list(groups.items())[:10]))
+
+def settle_series(feed, previous):
+    """A channel can remain online between series. Keep confirmed scores until the official result."""
+    finals = {m["room"]: m for m in previous.get("matches", []) if m.get("status") == "done"}
+    for row in feed["matches"]:
+        if row["status"] == "done":
+            continue
+        old = finals.get(row["room"])
+        if old:
+            row.update(status="done", scores=old["scores"], links=old.get("links", []))
+            continue
+        fmt = re.search(r"\b(?:bo\s*|best\s+of\s+)(\d{1,2})\b", row.get("detail", ""), re.I)
+        scores = row.get("scores") or []
+        if not fmt or len(scores) != 2 or not all(str(x).isdigit() for x in scores):
+            continue
+        n = int(fmt[1])
+        a, b = map(int, scores)
+        if not n or a + b > n:
+            continue
+        finished = (a + b == n) if n % 2 == 0 else (max(a, b) == n // 2 + 1)
+        if finished:
+            row["status"] = "done"
+            row["links"] = [url for url in row.get("links", []) if "twitch.tv/videos/" in url]
