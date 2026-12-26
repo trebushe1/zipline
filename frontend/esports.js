@@ -36,10 +36,9 @@ function badge(name,live){
   const pair=logos.get(name);
   const dark=live||document.documentElement.dataset.theme==='dark';
   const src=(dark?pair?.dark:pair?.light)||pair?.light||pair?.dark;
-  const fallback='<b>'+esc(name==='TBD'?'?':name.slice(0,2).toUpperCase())+'</b>';
-  if(!src?.startsWith('/commons/images/'))return fallback;
-  const title=src.toLowerCase().includes('default')?'Стандартный значок Deadlock':name;
-  return `<span class="emblem"><img alt="" title="${esc(title)}" loading="lazy" referrerpolicy="no-referrer" src="https://liquipedia.net${esc(src)}">${fallback}</span>`;
+  const fallback='<span class="zip-mark" role="img" aria-label="Нет эмблемы команды" title="Нет эмблемы команды"></span>';
+  if(!src?.startsWith('/commons/images/')||/default|placeholder|unknown|no[_-]?logo/i.test(src))return fallback;
+  return `<span class="emblem"><img alt="" title="${esc(name)}" loading="lazy" referrerpolicy="no-referrer" src="https://liquipedia.net${esc(src)}">${fallback}</span>`;
 }
 $('board').addEventListener('error',e=>{if(e.target.matches('img'))e.target.hidden=true;},true);
 new MutationObserver(()=>render()).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});

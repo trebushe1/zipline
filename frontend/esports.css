@@ -19,8 +19,6 @@
 .matchup strong{font-size:21px;white-space:nowrap}
 .es-team{gap:9px;overflow-wrap:anywhere;text-align:right;justify-content:flex-end}
 .es-team:last-child{flex-direction:row-reverse;text-align:left}
-.es-team b{display:grid;place-items:center;flex:0 0 36px;height:40px;background:var(--green-deep);color:#fff;font-size:15px;clip-path:polygon(0 0,100% 0,100% 76%,50% 100%,0 76%);padding-bottom:4px}
-.es-team:last-child b{background:#465984}
 .winner{color:var(--accent)}
 .event{border-left:1px solid var(--line);padding-left:16px;font-size:15px}
 .event a,.arena footer a,#watch a{color:inherit;text-underline-offset:3px}
@@ -28,7 +26,6 @@
 .streams a{text-align:center;width:100%;padding:8px}
 .feature{background:#08382f;color:#fff9de;border-color:#0f654c;padding-block:32px}
 .feature .when strong{color:#8df5ac}
-.feature .es-team:first-child b{background:#007c60}
 .feature .matchup strong{font-size:25px}
 .feature small{color:#c1d9cb}
 .feature .streams a{background:#ffe5a6;color:#242017;border:0}
@@ -54,8 +51,6 @@
 }
 .emblem{display:grid;place-items:center;flex:none;width:52px;height:48px}
 .emblem img{display:block;width:100%;height:48px;object-fit:contain}
-.emblem img:not([hidden])+b{display:none}
-.emblem b{width:36px}
 #watch{width:min(1380px,97vw)}
 .broadcast{display:grid;grid-template-columns:minmax(0,1fr) minmax(290px,26%);gap:14px;margin-top:12px}
 .video section{background:#121615;color:#eee;margin-bottom:12px}
@@ -72,3 +67,6 @@
 #chat .btn{padding:8px 12px}
 #chatLogin,#chat output:not(:empty){padding:12px}
 @media(max-width:850px){.broadcast{grid-template-columns:1fr}#chat{height:350px}.video section:not(:has(iframe)){padding:14px}}
+.zip-mark{display:inline-block;flex:none;width:38px;height:46px;margin-inline:7px;background:url("assets/logo-white.png") left top/336% auto no-repeat;filter:brightness(0)}
+.emblem img:not([hidden])+.zip-mark{display:none}
+.feature .zip-mark,[data-theme="dark"] .zip-mark{filter:none}
