@@ -117,3 +117,5 @@
 .member .gear .gear-vitality{background:#294b37;border-color:#95d984}
 .member .gear img:hover{transform:scale(1.6);position:relative;z-index:2}
 @media(max-width:850px){.member:has(.gear){display:block}.member .gear img{width:100%;height:auto}}
+.member.knocked>img{filter:grayscale(1);opacity:.65}
+.member.knocked b+small{color:#ff998b}

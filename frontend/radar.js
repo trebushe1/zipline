@@ -2,7 +2,7 @@
 // with explicit types so the broadcast can be consumed before it ends.
 const tables={
   CCitadelPlayerPawn:{id:'entity_index',controller:'m_hController',team:'m_iTeamNum',hp:'m_iHealth',maxhp:'m_iMaxHealth',cx:'CBodyComponent__m_cellX',cy:'CBodyComponent__m_cellY',vx:'CBodyComponent__m_vecX',vy:'CBodyComponent__m_vecY'},
-  CCitadelPlayerController:{id:'entity_index',hero:'m_PlayerDataGlobal__m_nHeroID',name:'m_iszPlayerName',kills:'m_PlayerDataGlobal__m_iPlayerKills',deaths:'m_PlayerDataGlobal__m_iDeaths',assists:'m_PlayerDataGlobal__m_iPlayerAssists',souls:'m_PlayerDataGlobal__m_iGoldNetWorth',items:'m_PlayerDataGlobal__m_vecUpgrades'},
+  CCitadelPlayerController:{id:'entity_index',team:'m_iTeamNum',hero:'m_PlayerDataGlobal__m_nHeroID',name:'m_iszPlayerName',kills:'m_PlayerDataGlobal__m_iPlayerKills',deaths:'m_PlayerDataGlobal__m_iDeaths',assists:'m_PlayerDataGlobal__m_iPlayerAssists',souls:'m_PlayerDataGlobal__m_iGoldNetWorth',items:'m_PlayerDataGlobal__m_vecUpgrades'},
   HeroKilledEvent:{id:'entindex_scorer',actor:'entindex_attacker',victim:'entindex_victim'},
   BossKilledEvent:{id:'entity_killer',victim:'entity_killed',mask:'objective_mask_change',team:'objective_team'},
   RejuvStatusEvent:{id:'player_pawn',team:'killing_team'},
@@ -29,6 +29,7 @@ export function openRadar(initial,db){
   const dialog=el('radar'), status=el('r-state'),map=el('r-markers'), log=el('r-log');
   const sides=[...dialog.querySelectorAll('.lineup')];
   let match=initial, heroes=[],game=null,stream=null,last=0,dead=false,dirty=true,urn=null;
+  const latest=new Map(),fallen=new Map();
   const pawns=new Map(), people=new Map(), bosses=new Set(), pins=new Map(),events=[];
   let inventory={};
   shop.then(items=>{inventory=items;dirty=true;});
@@ -99,7 +100,18 @@ export function openRadar(initial,db){
       if(r.bans?.length||r.excluded?.length)bans=r.bans||r.excluded;
       dirty=true;return;
     }
-    if(r.kind===0){pawns.set(r.id,r);last=Date.now();dirty=true;return;}
+    if(r.kind===0){
+      const id=ref(r.controller)&16383;
+      const previous=pawns.get(r.id);
+      if(id>0&&id<16383&&[2,3].includes(r.team)){
+        if((latest.get(id)?.tick??-1)<=r.tick)latest.set(id,r);
+        pawns.set(r.id,r);
+      }else if(previous){
+        const owner=ref(previous.controller)&16383;
+        if(latest.get(owner)?.id===r.id)fallen.set(owner,r.tick);
+      }
+      last=Date.now();dirty=true;return;
+    }
     if(r.kind===1){if(r.hero>0)people.set(r.id,r);dirty=true;return;}
     if(r.kind===6){bosses.add(r.id);return;}
     if(r.kind===5){
@@ -107,6 +119,10 @@ export function openRadar(initial,db){
       if(owner===urn)return;
       urn=owner;
       if(!owner||owner===32767||!player(owner))return;
+    }
+    if(r.kind===2){
+      const victim=player(r.victim);
+      if(victim)fallen.set(victim.id,r.tick);
     }
     const uid=[r.kind,r.tick,r.victim,r.id].join('-');
     if(events.some(e=>e.uid===uid))return;
@@ -130,9 +146,11 @@ export function openRadar(initial,db){
     if(!dirty||dead)return;
     dirty=false;
     const lineup=[[],[]],seen=new Set();
-    for(const pawn of pawns.values()){
-      const p=people.get(ref(pawn.controller)&16383);
-      if(!p||![2,3].includes(pawn.team))continue;
+    for(const p of people.values()){
+      const state=latest.get(p.id);
+      const team=state?.team??p.team;
+      if(![2,3].includes(team))continue;
+      const pawn=state&&state.tick>(fallen.get(p.id)??-1)?state:{team,hp:0,maxhp:state?.maxhp||1};
       const h=hero(p.hero)||{name:"Герой "+p.hero};
 
       const side=pawn.team-2;
@@ -166,7 +184,7 @@ export function openRadar(initial,db){
         const total=k=>rows.reduce((sum,r)=>sum+Number(r.p[k]||0),0);
         body+=`<div class="radar-total"><b>${total('kills')} ⚔</b> ${total('souls').toLocaleString('ru-RU')} душ</div><small>У / С / П · души</small>`;
         for(const {p,h,pawn} of rows){
-          body+=`<div class="member">${icon(h)}<div><b>${esc(p.name)}</b><small>${esc(h.name)} · ${Math.max(0,Number(pawn.hp))} HP</small>
+          body+=`<div class="member${pawn.hp<=0?' knocked':''}" data-player-id="${Number(p.id)}">${icon(h)}<div><b>${esc(p.name)}</b><small>${esc(h.name)} · ${Math.max(0,Number(pawn.hp))} HP</small>
           <meter min="0" max="${Math.max(1,Number(pawn.maxhp))}" value="${Math.max(0,Number(pawn.hp))}"></meter>
           <small>${Number(p.kills)} / ${Number(p.deaths)} / ${Number(p.assists)} · ${Number(p.souls).toLocaleString('ru-RU')}</small>${build(p.items)}</div></div>`;
         }
@@ -202,7 +220,7 @@ export function openRadar(initial,db){
       rules=null;tick=0;bans=[];samples=[];rendered=-1;
       el('lead').hidden=true;copy.hidden=!game;copy.textContent='Копировать ID · '+game;
       last=0;urn=null;
-      for(const set of [pawns,people,bosses,pins])set.clear();
+      for(const set of [pawns,people,bosses,pins,fallen,latest])set.clear();
       events.length=0;map.replaceChildren();
       if(game){
         status.textContent='Подключение к наблюдению Valve…';
