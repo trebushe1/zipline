@@ -1,6 +1,7 @@
 """One shared Liquipedia match feed for all Zipline visitors."""
 import asyncio
 import logging
+import hashlib
 import re
 import time
 from html.parser import HTMLParser
@@ -42,12 +43,18 @@ class Ticker(HTMLParser):
             self.stack.clear()
             self.row = dict(start=int(a.get("data-match-timestamp") or 0),
                             status="done" if self.section == "recent" else "next",
-                            teams=[], scores=[], links=[], event="", detail="")
+                            teams=[], logos=[], scores=[], links=[], event="", detail="")
+        if tag == "img" and self.row and self.row["logos"] and self.inside("match-ticker-card__opponent"):
+            src = a.get("src", "")
+            if src.startswith("/commons/images/") and src.lower().endswith((".png", ".webp", ".jpg", ".svg")):
+                variant = "dark" if self.inside("team-template-darkmode") else "light"
+                self.row["logos"][-1][variant] = src
         if self.row is None or tag in {"img","br","hr","input","source","wbr","meta","link"}:
             return
         self.stack.append((tag, classes))
         if "match-ticker-card__opponent" in classes:
             self.row["teams"].append("")
+            self.row["logos"].append({})
             self.row["scores"].append("")
         if tag == "a":
             href = a.get("href", "")
@@ -84,6 +91,8 @@ class Ticker(HTMLParser):
             r = self.row
             if len(r["teams"]) == 2 and r["start"] and r["event"]:
                 r["teams"] = [t or "TBD" for t in r["teams"]]
+                identity = str(r["start"]) + "|" + r["event"] + "|" + "|".join(sorted(r["teams"]))
+                r["room"] = hashlib.sha256(identity.encode()).hexdigest()[:24]
                 self.matches.append(r)
             self.row = None
 
@@ -96,7 +105,13 @@ async def collect(client):
     ticker.feed(response.json()["parse"]["text"]["*"])
     if not ticker.matches:
         raise ValueError("Liquipedia returned no readable series")
-    return {"updated": int(time.time()), "matches":ticker.matches}
+    logos = {}
+    for match in ticker.matches:
+        for name, pair in zip(match["teams"], match.pop("logos")):
+            if pair and (name not in logos or "default" not in str(pair).lower()):
+                logos[name] = pair
+    return {"updated": int(time.time()), "matches":ticker.matches,
+            "logos": [{"name":name, **pair} for name, pair in logos.items()]}
 
 
 async def run(client, site, deadline):

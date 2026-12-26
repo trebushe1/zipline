@@ -114,6 +114,10 @@ async def run(site):
         except Exception as exc:
             log.error("Steam login setup failed: %s", exc)
             return
+        from .match_chat import MatchChat
+        chat = MatchChat()
+        await chat.restore(site, client)
+        cleanup = 0
         sweep = health = 0
         while True:
             try:
@@ -127,12 +131,18 @@ async def run(site):
                         if row["expires"] < now:
                             await remove(site, client, "verified/" + key)
                     sweep = now + 3600000
+                if now >= cleanup:
+                    cleanup = now + 15000
+                    await chat.prune(site, client)
                 inbox = await site.get(client, "steamLogin/inbox") or {}
                 entries = enumerate(inbox) if isinstance(inbox, list) else inbox.items()
                 for key, query in entries:
                     if not query:
                         continue
                     try:
+                        if "&chat=" in query:
+                            await chat.receive(site, client, query)
+                            continue
                         if "&awards=" in query:
                             await publish_collection(site, client, query)
                             continue
@@ -148,4 +158,4 @@ async def run(site):
                         await remove(site, client, f"inbox/{key}")
             except Exception:
                 log.exception("Steam login polling failed")
-            await asyncio.sleep(4)
+            await asyncio.sleep(2)
