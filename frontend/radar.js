@@ -27,6 +27,8 @@ const ref=n=>Number(n)&32767;
 const pct=v=>Math.max(1.5,Math.min(98.5,50+v*50/10752))+'%';
 export function openRadar(initial,db){
   const dialog=el('radar'), status=el('r-state'),map=el('r-markers'), log=el('r-log');
+  const colors=['#ffbd52','#7be0ff'],factions=['Hidden King','Archmother'];
+  const sideAt=i=>match.map?.side==='sapphire'?1-i:i;
   const sides=[...dialog.querySelectorAll('.lineup')];
   let match=initial, heroes=[],game=null,stream=null,last=0,dead=false,dirty=true,urn=null;
   const latest=new Map(),fallen=new Map();
@@ -69,7 +71,7 @@ export function openRadar(initial,db){
   }
   function scoreboard(lineup){
     const teams=match.map?.side==='sapphire'?[lineup[1],lineup[0]]:lineup;
-    const labels=match.map?.side?match.teams:['Янтарь','Сапфир'];
+    const labels=match.map?.side?match.teams:factions;
     const pics=teams.map((rows,i)=>rows.length?rows.map(r=>r.h):(match.map?.picks?.[i]||[]).map(n=>heroes.find(h=>key(h.name)===key(n))));
     const faces=list=>list.map(h=>'<span title="'+esc(h?.name)+'">'+icon(h)+'</span>').join('');
     const draft=pics.some(p=>p.length)?'<div>Пики '+faces(pics[0])+' <em>·</em> '+faces(pics[1])+'</div>':'';
@@ -82,6 +84,8 @@ export function openRadar(initial,db){
     const sum=k=>teams.map(side=>side.reduce((v,r)=>v+Number(r.p[k]||0),0));
     const [a,b]=sum('kills'),[l,r]=sum('souls'),delta=l-r;
     el('clock').innerHTML='<b>'+a+'</b><strong>'+(t===null?'—':timeStr(t))+(rules?.frozen?' · Пауза':'')+'</strong><b>'+b+'</b>';
+    [...el('clock').querySelectorAll('b')].forEach((b,i)=>b.style.color=colors[sideAt(i)]);
+    el('diff').style.color=delta?colors[sideAt(delta>0?0:1)]:'';
     el('diff').textContent=delta?labels[delta>0?0:1]+'  +'+Math.abs(delta).toLocaleString('ru-RU')+' душ':'Равенство по душам';
     if(t===null||t===rendered)return;
     rendered=t;
@@ -89,7 +93,7 @@ export function openRadar(initial,db){
     const start=samples[0][0],max=Math.max(500,...samples.map(p=>Math.abs(p[1])));
     const points=samples.map(([s,v])=>[(s-start)*480/Math.max(30,t-start),31-v*29/max]);
     const d='M0 31 L'+points.map(p=>p.join(' ')).join(' L')+' V31 Z';
-    el('trend').innerHTML='<defs><linearGradient id="split" x2="0" y2="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(0 30.5)"><stop stop-color="#ffbd52"/><stop offset="1" stop-color="#7be0ff"/></linearGradient></defs><path d="'+d+'" fill="url(#split)"/><path d="M0 31H480" stroke="#698086"/>';
+    el('trend').innerHTML='<defs><linearGradient id="split" x2="0" y2="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(0 30.5)"><stop stop-color="'+colors[sideAt(0)]+'" /><stop offset="1" stop-color="'+colors[sideAt(1)]+'" /></linearGradient></defs><path d="'+d+'" fill="url(#split)"/><path d="M0 31H480" stroke="#698086"/>';
     el('range').textContent='Преимущество по душам · с '+timeStr(start)+' по '+timeStr(t);
   }
 
@@ -202,7 +206,7 @@ export function openRadar(initial,db){
     if(r.kind===2)return (actor(r.id)||actor(r.actor)||'Источник неизвестен')+' ⚔ '+(actor(r.victim)||'Герой');
     if(r.kind===3){
       const target=bosses.has(ref(r.victim))?'Мидбосс':objective[r.mask]||'Объект';
-      return (actor(r.id)||({2:'Сапфир',3:'Янтарь'}[r.team]||'Команда'))+' → '+target;
+      return (actor(r.id)||({2:'Hidden King',3:'Archmother'}[r.team]||'Команда'))+' → '+target;
     }
     if(r.kind===4)return (actor(r.id)||'Мидбосс')+' · Омоложение';
     if(r.kind===5)return actor(r.id)+' · Подобрал урну';
@@ -227,7 +231,7 @@ export function openRadar(initial,db){
       lineup[side].push({p,h,pawn});
       let pin=pins.get(p.hero);
       if(!pin){
-        pin=document.createElement('span');pin.style.transition='none';pin.className='pin side'+(match.map?.side==='sapphire'?1-side:side);
+        pin=document.createElement('span');pin.style.transition='none';pin.className='pin side'+side;
         pin.innerHTML=icon(h);map.append(pin);pins.set(p.hero,pin);
       }
       if(!pin.firstChild&&h.icon)pin.innerHTML=icon(h);
@@ -240,15 +244,15 @@ export function openRadar(initial,db){
     }
     scoreboard(lineup);
     for(let i=0;i<2;i++){
-      const side=match.map?.side==='sapphire'?1-i:i;
+      const side=sideAt(i);
       const rows=lineup[side].sort((a,b)=>a.p.id-b.p.id);
       const picks=match.map?.picks?.[i]||[];
       const roster=match.rosters?.[i]||[];
-      const title=rows.length&& !match.map?.side ? ['Янтарь','Сапфир'][side]:match.teams[i];
-      let body='<strong>'+esc(title)+'</strong>';
+      const title=rows.length&& !match.map?.side ? factions[side]:match.teams[i];
+      let body='<strong style="color:'+colors[side]+'">'+esc(title)+'</strong>'+(match.map?.side?'<small>'+factions[side]+'</small>':'');
       if(rows.length){
         const total=k=>rows.reduce((sum,r)=>sum+Number(r.p[k]||0),0);
-        body+=`<div class="radar-total"><b>${total('kills')} ⚔</b> ${total('souls').toLocaleString('ru-RU')} душ</div><small>У / С / П · души</small>`;
+        body+=`<div class="radar-total" style="border-color:${colors[side]};background:${colors[side]}15"><b>${total('kills')} ⚔</b> ${total('souls').toLocaleString('ru-RU')} душ</div><small>У / С / П · души</small>`;
         for(const {p,h,pawn} of rows){
           body+=`<div class="member${pawn.hp<=0?' knocked':''}" data-player-id="${Number(p.id)}">${icon(h)}<div><b>${esc(p.name)}</b><small>${esc(h.name)} · ${Math.max(0,Number(pawn.hp))} HP</small>
           <meter min="0" max="${Math.max(1,Number(pawn.maxhp))}" value="${Math.max(0,Number(pawn.hp))}"></meter>
