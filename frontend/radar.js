@@ -25,11 +25,109 @@ const shop=fetch('items/radar.json').then(r=>r.json()).catch(()=>({}));
 const objective=['Ядро','Страж','Страж','Страж','Страж','Ходок','Ходок','Ходок','Ходок','Покровитель','Святилище','Святилище','Страж базы','Страж базы','Страж базы','Страж базы'];
 const ref=n=>Number(n)&32767;
 const pct=v=>Math.max(1.5,Math.min(98.5,50+v*50/10752))+'%';
+// The Steam watch list gives a snapshot for listed games. For unlisted
+// broadcasts also read the team objective bits over the spectator feed.
+function structures(root,game){
+  const api='https://api.deadlock-api.com/v1/matches';
+  const slots=[
+    [1,22,57,'Guardian','♜'],[3,50,59,'Guardian','♜'],[4,78,57,'Guardian','♜'],
+    [5,27,68,'Walker','◆'],[7,50,71,'Walker','◆'],[8,73,68,'Walker','◆'],
+    [10,44,84,'Святилище','✦'],[11,56,84,'Святилище','✦']
+  ];
+  const layer=document.createElement('div'),legend=document.createElement('div');
+  layer.style.cssText='position:absolute;inset:0;pointer-events:none';
+  legend.style.cssText='padding:8px 0;color:#bad0c6;font-size:12px;line-height:1.6;text-align:center';
+  root.prepend(layer);root.after(legend);
+  let stream,closed=false,retry,attempt=0;
+  const nodes=new Map(),broken=new Set(),pending=[];
+  const sides=['Hidden King','Archmother'],colors=['#ffbd52','#7be0ff'];
+  function summary(){
+    legend.textContent='♜ Guardian　◆ Walker　✦ Святилище　× Разрушено'+
+      (nodes.size<16?' · '+(attempt>1?'Нет полной сводки построек':'Загружаем постройки…'):'');
+  }
+  summary();
+  function mark(side,bit,alive){
+    const slot=slots.find(s=>s[0]===bit);
+    if(!slot||![0,1].includes(side))return;
+    const id=side+':'+bit;
+    if(!alive)broken.add(id);
+    if(broken.has(id))alive=false;
+    let node=nodes.get(id);
+    if(!node){
+      node=document.createElement('span');
+      const x=side?100-slot[1]:slot[1],y=side?100-slot[2]:slot[2];
+      node.style.cssText='position:absolute;transform:translate(-50%,-50%);display:grid;place-items:center;pointer-events:auto;font:bold clamp(10px,1vw,15px)/1 sans-serif;width:4.7%;aspect-ratio:1;border:1px solid '+colors[side]+';border-radius:'+(bit>=10?'50%':'25%')+';background:#101820ef;box-shadow:0 1px 5px #000;left:'+x+'%;top:'+y+'%';
+      node.setAttribute('role','img');
+      layer.append(node);nodes.set(id,node);summary();
+    }
+    const label=sides[side]+' · '+slot[3]+' · '+(slot[1]===50?'центр':(side?100-slot[1]:slot[1])<50?'слева':'справа')+' · '+(alive?'стоит':'разрушено');
+    if(node.title===label)return;
+    node.title=label;node.setAttribute('aria-label',label);
+    node.style.color=alive?colors[side]:'#b2b9bc';
+    node.style.borderStyle=alive?'solid':'dashed';
+    node.style.opacity=alive?'1':'.78';
+    node.textContent=alive?slot[4]:'×';
+  }
+  function apply(side,bits){
+    if(!Number.isInteger(bits)||bits<0)return;
+    for(const [bit] of slots)mark(side,bit,!!(bits&(1<<bit)));
+  }
+  async function snapshot(){
+    if(closed)return;
+    attempt++;
+    try{
+      const data=await fetch(api+'/active').then(r=>r.json());
+      const m=data.find(r=>String(r.match_id)===String(game));
+      if(closed)return;
+      if(m)for(let i=0;i<2;i++)apply(i,m.team_stats?.find(t=>t.team===i)?.objectives_mask??m['objectives_mask_team'+i]);
+    }catch{}
+    if(!closed){summary();retry=setTimeout(snapshot,60000);}
+  }
+  const maskQuery='SELECT tick, objective_mask_team0 AS amber, objective_mask_team1 AS sapphire FROM ObjectiveMaskEvent';
+  const teamQuery='SELECT tick, "m_iTeamNum" AS team, "m_nBossesAlive" AS bits FROM CCitadelTeam';
+  let fallback,received=false;
+  function connect(sql){
+    if(closed)return;
+    stream?.close();
+    const src=stream=new EventSource(api+'/demo/live/query?'+new URLSearchParams({match_id:game,query:sql}));
+    function alternate(){
+      if(src!==stream||closed)return;
+      clearTimeout(fallback);
+      if(sql===maskQuery&&!received)connect(teamQuery);
+      else src.close();
+    }
+    function accept(t,side,bits){
+      if(!Number.isInteger(bits)||bits<0||side<0||side>1)return;
+      received=true;clearTimeout(fallback);
+      if(!nodes.has(side+':1')||!Number.isFinite(t))apply(side,bits);
+      else if(pending.length<512)pending.push([t,side,bits]);
+    }
+    src.onmessage=e=>{
+      if(closed||stream!==src)return;
+      const r=JSON.parse(e.data);
+      if(r.error){alternate();return;}
+      if(sql===maskQuery){
+        accept(r.tick,0,r.amber);accept(r.tick,1,r.sapphire);
+      }else if(r.bits>255&&[2,3].includes(r.team))accept(r.tick,r.team-2,r.bits);
+    };
+    src.onerror=alternate;
+    src.addEventListener('end',alternate);
+    if(sql===maskQuery)fallback=setTimeout(alternate,18000);
+  }
+  snapshot();connect(maskQuery);
+  return {
+    advance(t){while(pending.length&&pending[0][0]<=t){const [,side,bits]=pending.shift();apply(side,bits);}},
+    destroyed(r){mark(r.team>=2?r.team-2:r.team,r.mask,false);},
+    close(){closed=true;clearTimeout(fallback);clearTimeout(retry);stream?.close();layer.remove();legend.remove();}
+  };
+}
+
 export function openRadar(initial,db){
   const dialog=el('radar'), status=el('r-state'),map=el('r-markers'), log=el('r-log');
   const colors=['#ffbd52','#7be0ff'],factions=['Hidden King','Archmother'];
   const sideAt=i=>match.map?.side==='sapphire'?1-i:i;
   const sides=[...dialog.querySelectorAll('.lineup')];
+  let buildings=null;
   let match=initial, heroes=[],game=null,stream=null,last=0,dead=false,dirty=true,urn=null;
   const latest=new Map(),fallen=new Map();
   const pawns=new Map(), people=new Map(), bosses=new Set(), pins=new Map(),events=[];
@@ -122,7 +220,7 @@ export function openRadar(initial,db){
     if(head-cursor>640)advance(head-buffer);
   }
   function advance(to){
-    cursor=to;
+    cursor=to;buildings?.advance(to);
     for(const t of [...packets.keys()].filter(t=>t<=to).sort((a,b)=>a-b)){
       for(const row of packets.get(t))record(row);
       packets.delete(t);
@@ -185,6 +283,7 @@ export function openRadar(initial,db){
       last=Date.now();dirty=true;return;
     }
     if(r.kind===1){if(r.hero>0)people.set(r.id,r);dirty=true;return;}
+    if(r.kind===3&&!bosses.has(ref(r.victim)))buildings?.destroyed(r);
     if(r.kind===6){bosses.add(r.id);return;}
     if(r.kind===5){
       const owner=ref(r.id);
@@ -231,7 +330,7 @@ export function openRadar(initial,db){
       lineup[side].push({p,h,pawn});
       let pin=pins.get(p.hero);
       if(!pin){
-        pin=document.createElement('span');pin.style.transition='none';pin.className='pin side'+side;
+        pin=document.createElement('span');pin.style.transition='none';pin.style.zIndex='2';pin.className='pin side'+side;
         pin.innerHTML=icon(h);map.append(pin);pins.set(p.hero,pin);
       }
       if(!pin.firstChild&&h.icon)pin.innerHTML=icon(h);
@@ -269,6 +368,7 @@ export function openRadar(initial,db){
   }
   let retry;
   function stop(){
+    buildings?.close();buildings=null;
     cancelAnimationFrame(frame);packets.clear();tracks.clear();
     cursor=null;head=previousFrame=arrival=0;buffer=128;primed=false;
     clearTimeout(retry);stream?.close();stream=null;map.hidden=true;
@@ -297,6 +397,7 @@ export function openRadar(initial,db){
       if(game){
         status.textContent='Подключение к наблюдению Valve…';
         const s=new EventSource('https://api.deadlock-api.com/v1/matches/demo/live/query?'+new URLSearchParams({match_id:game,query}));
+        buildings=structures(el('r-map'),game);
         stream=s;frame=requestAnimationFrame(animate);
         s.onmessage=e=>{if(stream===s)enqueue(JSON.parse(e.data));};
         s.addEventListener('status',()=>{if(stream===s)status.textContent='Ждём открытия трансляции Valve…';});
