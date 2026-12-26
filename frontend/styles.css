@@ -107,8 +107,6 @@ button { font: inherit; }
 }
 .masthead-end { display: flex; align-items: center; justify-content: flex-end; gap: 10px 18px; flex-wrap: wrap; }
 .nav { display: flex; gap: 6px; flex-wrap: wrap; }
-/* Temporarily hide the developer feed tab without disabling the feed. */
-.nav .nav-link[href="./"] { display: none; }
 
 /* Day / night switch: two labels, the current one printed as a tag. */
 .theme-toggle {
