@@ -125,7 +125,7 @@
 <details id="winter">
   <summary><span>✦ КЕЙС · SINNER’S SACRIFICE</span><span id="w-progress">Коллекция</span></summary>
   <div class="w-room">
-    <div class="w-head"><small>ZIPLINE　✦　ЗИМНЯЯ СЕРИЯ　01</small><h2>Sinner’s Sacrifice</h2>
+    <div class="w-head"><small>ZIPLINE　✦　МАГАЗИН　01</small><h2>Sinner’s Sacrifice</h2>
       <p>Один стартовый кейс на аккаунт Steam · Один предмет</p></div>
     <div class="w-machine"><div class="w-marquee">★　 VII　 ◆　 VII　 ◆　 VII　 ★</div><div class="w-window"><div id="w-reel"></div></div><div class="w-slot"><span>✦</span></div></div>
     <div id="w-drop" role="status" aria-live="polite"></div>
@@ -353,7 +353,7 @@ const el=id=>document.getElementById(id);
 const panel=el('winter'),reel=el('w-reel'),book=el('w-book'),drop=el('w-drop');
 const openButton=el('w-open'),sound=el('w-sound'),medal=el('w-medal');
 let owner='',state,busy=false,activeSpin=0,frame=0,audio,silent=false,storageOK=true;
-const storeKey=user=>'zipline:items:6965:'+user;
+const storeKey=user=>'zipline:items:v2:'+user;
 function read(user){
   let raw;
   try{raw=JSON.parse(localStorage.getItem(storeKey(user)))}catch{storageOK=false}
@@ -372,7 +372,7 @@ function display(){
   openButton.textContent=used?'Кейсов нет · 0':busy?'Открываем…':ready?'Открыть кейс · 1':'Проверяем кейс…';
   book.innerHTML=items.map((b,i)=>{
     const count=state.counts[i],own=count>0;
-    return `<button type="button" class="w-card ${!own?'w-locked':b.tier===3?'w-gold':''}" style="--tone:${b.tone}" data-tome="${i}" aria-pressed="${state.pin===i}" ${own&&!busy?'':'disabled'} title="${own?(state.pin===i?'Снять с профиля':'Закрепить у ника'):'Пока не получен'}">
+    return `<button type="button" class="w-card ${!own?'w-locked':b.tier===3?'w-gold':''}" style="--tone:${b.tone}" data-reward="${i}" aria-pressed="${state.pin===i}" ${own&&!busy?'':'disabled'} title="${own?(state.pin===i?'Снять с профиля':'Закрепить у ника'):'Пока не получен'}">
       ${art(i)}<b>${b.name}</b><small>${b.buff}</small><em>${b.level}</em><i>${count>1?'×'+count:own?'✓':''}</i></button>`;
   }).join('');
   const chosen=items[state.pin];
@@ -403,7 +403,7 @@ async function credentials(user){
   const db=(await json('patches/realtime.json')).realtimeUrl;
   const session=await json(db+'/steamLogin/verified/'+key+'.json');
   if(session?.steam!==user||!(session.expires>Date.now())||identity()!==user)throw Error();
-  return {db,secret,path:db+'/live/starterCases/'+(BigInt(user)-76561197960265728n)+'.json'};
+  return {db,secret,path:db+'/live/itemCases/'+(BigInt(user)-76561197960265728n)+'.json'};
 }
 function prize(row){
   if(!/^[a-f0-9]{32}$/.test(row?.claim))return -1;
@@ -411,11 +411,7 @@ function prize(row){
 }
 function receive(row){
   const id=prize(row);
-  if(id<0){
-    if(!Number.isInteger(row?.book))throw Error();
-    used=true;ready=false;display();
-    drop.textContent='Стартовый кейс уже открыт в серии книг.';return;
-  }
+  if(id<0)throw Error();
   used=true;ready=false;
   if(state.claim!==row.claim){state.counts[id]++;state.claim=row.claim;save()}
   ribbon([3,5,11,id,8,6,14]);slide(3);
@@ -429,7 +425,7 @@ async function check(user,token){
     const [row,status]=await Promise.all([json(path),json(db+'/steamLogin/verified/status.json')]);
     if(!valid())return;
     if(row){receive(row);return}
-    if(status?.starter==='items-v1'&&status.expires>Date.now()){
+    if(status?.starter==='items-v2'&&status.expires>Date.now()){
       ready=true;display();drop.textContent='Доступен один стартовый кейс';return;
     }
     drop.textContent='Сервер кейсов обновляется. Повторим проверку автоматически.';
@@ -453,6 +449,9 @@ function sync(){
     el('w-progress').textContent='Только для своего профиля';
     el('w-count').textContent=el('w-save').textContent='';return;
   }
+  try{
+    for(const key of ['zipline:tomes:1:'+owner,'zipline:tomes:1:guest','zl-tome-mute'])localStorage.removeItem(key);
+  }catch{}
   state=read(owner);display();
   drop.textContent='Проверяем профиль Steam…';check(user,activeSpin);
 }
@@ -476,11 +475,11 @@ function soundLabel(){
   sound.textContent=silent?'Звук выключен':'Звук включён';
   sound.setAttribute('aria-pressed',String(!silent));
 }
-try{silent=localStorage.getItem('zl-tome-mute')==='1'}catch{}
+try{silent=localStorage.getItem('zl-reward-mute')==='1'}catch{}
 soundLabel();
 sound.onclick=()=>{
   silent=!silent;soundLabel();
-  try{localStorage.setItem('zl-tome-mute',silent?'1':'0')}catch{}
+  try{localStorage.setItem('zl-reward-mute',silent?'1':'0')}catch{}
   unlock();chime(840,.14,.05);
 };
 async function spin(){
@@ -543,9 +542,9 @@ async function spin(){
 }
 openButton.onclick=spin;
 book.onclick=e=>{
-  const button=e.target.closest('button[data-tome]');
+  const button=e.target.closest('button[data-reward]');
   if(busy||!button||!owner||identity()!==owner)return;
-  const id=Number(button.dataset.tome);
+  const id=Number(button.dataset.reward);
   if(!state.counts[id])return;
   state.pin=state.pin===id?-1:id;
   save();display();book.children[id]?.focus({preventScroll:true});
