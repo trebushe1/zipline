@@ -61,7 +61,7 @@ function card(m,stale){
   };
   const details=esc(m.detail).replace(/Day (\d+)/g,'День $1').replace('Playoffs','Плей-офф').replace('Grand Final','Гранд-финал').replace('Group Stage','Групповой этап');
   return `<article data-room="${esc(m.room)}" class="series ${live?'feature':''}">
-    <div class="when"><strong>${live&&!stale?'● LIVE':time.format(m.start*1000)}</strong><small>${m.status==='pending'?'Ждём итоговый счёт':live?'Старт '+time.format(m.start*1000):!done&&Date.now()>m.start*1000?'Ждём статус':''}</small></div>
+    <div class="when"><strong>${live&&!stale?'● LIVE':time.format(m.start*1000)}</strong><small>${m.status==='pending'?'Ждём итоговый счёт':done?'Матч закончен':live?'Старт '+time.format(m.start*1000):!done&&Date.now()>m.start*1000?'Ждём статус':''}</small></div>
     <div class="matchup">${team(0)}<strong>${esc(score)}</strong>${team(1)}</div>
     <div class="event">${safe(m.page)?`<a href="${esc(m.page)}" target="_blank" rel="noopener">${esc(m.event)}</a>`:esc(m.event)}<small>${details}</small></div>
     <div class="streams">${live?'<button class="btn radar-btn">Мини-карта</button>':''}${links(m)}</div></article>`;
@@ -95,11 +95,44 @@ function render(){
   if(!rest.length)html+='<div class="vacant">Матчей не найдено.</div>';
   if($('board').innerHTML!==html)$('board').innerHTML=html;
 }
+function isFinal(m){
+  if(m.status==='done')return true;
+  const format=/\b(?:bo\s*|best\s+of\s+)(\d{1,2})\b/i.exec(m.detail||'');
+  if(!format||!Array.isArray(m.scores)||m.scores.length!==2||!m.scores.every(x=>/^\d+$/.test(String(x))))return false;
+  const n=Number(format[1]),[a,b]=m.scores.map(Number);
+  if(!n||a+b>n)return false;
+  return n%2===0?a+b===n:Math.max(a,b)===(n+1)/2;
+}
+function finishRadar(m){
+  radarActive?.close();radarActive=null;
+  location.hash='results';
+  const notice=document.createElement('dialog');
+  notice.style.cssText='max-width:90vw;padding:26px;background:#101b20;color:#fff4d8;border:1px solid #728982;border-radius:12px;text-align:center';
+  const title=document.createElement('strong'),score=document.createElement('h2'),ok=document.createElement('button');
+  title.textContent=m.status==='done'?'Матч закончен':'Эфир завершён · ждём итоговый счёт';
+  score.textContent=m.teams[0]+'  '+(m.status==='done'?m.scores.join(' : '):' — ')+'  '+m.teams[1];
+  ok.className='btn';ok.textContent='К результатам';ok.onclick=()=>notice.close();
+  notice.onclose=()=>notice.remove();
+  notice.append(title,score,ok);document.body.append(notice);notice.showModal();
+}
 function update(value){
   if(!value?.matches?.length||!value.updated||value.updated<=data?.updated)return;
+  const finals=new Map((data?.matches||[]).filter(m=>m.status==='done').map(m=>[m.room,m]));
+  for(const m of value.matches){
+    if(m.status!=='done'&&finals.has(m.room)){Object.assign(m,finals.get(m.room));continue;}
+    if(m.status!=='done'&&isFinal(m)){
+      m.status='done';m.links=(m.links||[]).filter(link=>/twitch\.tv\/videos\//.test(link));
+      delete m.map;
+    }
+  }
   data=value;
   if(watch.open && watch.dataset.channel){
     const onAir=data.matches.find(m=>m.status==='live'&&m.links?.includes(watch.dataset.channel));
+    const previous=data.matches.find(m=>m.room===watch.dataset.room);
+    if(!onAir && previous?.status==='done'){
+      watch.querySelector('strong').textContent='Матч закончен · '+previous.teams.join(' — ')+' · '+previous.scores.join(' : ');
+      watch.querySelector('section').textContent='Матч закончен';watch.dataset.channel='';
+    }
     if(onAir&&onAir.room!==watch.dataset.room){
       closeChat();
       watch.dataset.room=onAir.room;
@@ -246,11 +279,11 @@ async function showRadar(){
   const room=location.hash.match(/^#live\/([a-f0-9]{24})$/)?.[1];
   if(!room||!data){radarActive?.close();radarActive=null;return;}
   const match=data.matches.find(m=>m.room===room);
-  if(match&&match.status!=='live'){location.hash='schedule';return;}
+  if(match&&match.status!=='live'){finishRadar(match);return;}
   if(!match){if(radarActive)radarActive.update(null);return;}
   if(radarActive?.room===room){radarActive.update(match);return;}
   radarActive?.close();radarActive=null;
   radarModule??=import('./radar.js?v=8');
   const mod=await radarModule;
-  if(location.hash==='#live/'+room&&!radarActive?.room)radarActive=mod.openRadar(match,db);
+  if(location.hash==='#live/'+room&&!radarActive?.room&&data.matches.find(m=>m.room===room)?.status==='live')radarActive=mod.openRadar(data.matches.find(m=>m.room===room),db);
 }
