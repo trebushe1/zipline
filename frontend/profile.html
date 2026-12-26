@@ -492,7 +492,7 @@ function paintGear(message=''){
   gear.innerHTML='<small>Инвентарь</small><section>'+cells(40,12)+'</section><footer role="status"></footer>';
   grid.innerHTML=owner?cells(0,40):'';
   const hint=message||(picked?'Выбери свободную ячейку':moving?'Сохраняем…':'');
-  gear.querySelector('footer').textContent=hint||(equipped?items[reward].name:'');
+  gear.querySelector('footer').textContent=hint;
   el('chest-note').textContent=hint||(reward<0?'Здесь появится предмет из кейса.':equipped?'Выбери надетый предмет и нажми на ячейку сундука, чтобы снять его.':items[reward].name+' · Перетащи предмет в инвентарь или нажми на него и выбери ячейку сверху.');
   tab.textContent='Сундук · '+(reward>=0&&!equipped?1:0)+'/40';
 }
