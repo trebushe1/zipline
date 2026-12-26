@@ -126,21 +126,21 @@
   <summary><span>✦ КЕЙС · SINNER’S SACRIFICE</span><span id="w-progress">Коллекция</span></summary>
   <div class="w-room">
     <div class="w-head"><small>ZIPLINE　✦　ЗИМНЯЯ СЕРИЯ　01</small><h2>Sinner’s Sacrifice</h2>
-      <p>Десять сил · Три издания · Одна книга за открытие</p></div>
+      <p>Один стартовый кейс на аккаунт Steam · Одна книга</p></div>
     <div class="w-machine"><div class="w-marquee">★　 VII　 ◆　 VII　 ◆　 VII　 ★</div><div class="w-window"><div id="w-reel"></div></div><div class="w-slot"><span>✦</span></div></div>
     <div id="w-drop" role="status" aria-live="polite"></div>
     <div class="w-tools">
-      <button id="w-open">Открыть кейс</button>
-      <button id="w-trade">Обменять 3 повтора</button><button id="w-sound" aria-pressed="true">Звук включён</button>
+      <button id="w-open" disabled>Войди через Steam</button>
+      <button id="w-sound" aria-pressed="true">Звук включён</button>
     </div>
     <p id="w-count"></p>
     <details class="w-info"><summary>Шансы и правила</summary>
-      <p>Обычные — 79% · Редкие — 20% · Легендарные — 1%. Внутри каждого уровня все десять книг равновероятны. Гарантий за серию открытий нет.</p>
-      <p>Открытия бесплатны. Обмен даёт ещё одну прокрутку с теми же шансами и списывает три лишние копии, начиная с обычных. Последняя копия всегда остаётся. Нажми на находку в альбоме, чтобы поставить её рядом с ником или снять.</p>
+      <p>Обычные — 79% · Редкие — 20% · Легендарные — 1%. Внутри каждого уровня все десять книг равновероятны.</p>
+      <p>Открытие доступно один раз в своём профиле Steam. Обмен повторов временно отключён. Нажми на находку в альбоме, чтобы поставить её рядом с ником или снять.</p>
       <p>Это фанатская коллекция Zipline. Бонусы указаны для коллекции. Они не влияют на матчи и не имеют денежной стоимости.</p>
     </details>
     <div class="w-label">✦　Альбом　✦</div><div id="w-book"></div>
-    <p id="w-save"></p><button id="w-import" hidden>Перенести гостевые книги</button>
+    <p id="w-save"></p>
   </div>
 </details>
   <div id="notice" role="status"></div>
@@ -209,30 +209,21 @@ function random(n){
   do crypto.getRandomValues(buf);while(buf[0]>=Math.floor(4294967296/n)*n);
   return buf[0]%n;
 }
-function prize(counts,trade,rng=random){
-  const next=counts.slice();
-  if(trade){
-    let left=3;
-    for(let i=0;i<next.length&&left;i++){
-      const used=Math.min(left,Math.max(0,next[i]-1));next[i]-=used;left-=used;
-    }
-    if(left)return null;
-  }
-  const roll=rng(100),id=(roll<79?0:roll<99?10:20)+rng(10);
-  next[id]++;
-  return {id,next};
+function filler(){
+  const roll=random(100);
+  return (roll<79?0:roll<99?10:20)+random(10);
 }
 function extras(counts){return counts.reduce((a,v)=>a+Math.max(0,v-1),0)}
 const el=id=>document.getElementById(id);
 const panel=el('winter'),reel=el('w-reel'),book=el('w-book'),drop=el('w-drop');
-const openButton=el('w-open'),tradeButton=el('w-trade'),sound=el('w-sound'),medal=el('w-medal');
+const openButton=el('w-open'),sound=el('w-sound'),medal=el('w-medal');
 let owner='',state,busy=false,activeSpin=0,frame=0,audio,silent=false,storageOK=true;
 const storeKey=user=>'zipline:tomes:1:'+user;
 function read(user){
   let raw;
   try{raw=JSON.parse(localStorage.getItem(storeKey(user)))}catch{storageOK=false}
   const counts=books.map((_,i)=>Number.isSafeInteger(raw?.counts?.[i])&&raw.counts[i]>0?raw.counts[i]:0);
-  return {counts,pin:Number.isInteger(raw?.pin)&&counts[raw.pin]?raw.pin:-1};
+  return {counts,claim:raw?.claim||'',pin:Number.isInteger(raw?.pin)&&counts[raw.pin]?raw.pin:-1};
 }
 function save(){
   try{localStorage.setItem(storeKey(owner),JSON.stringify(state));storageOK=true}
@@ -242,7 +233,8 @@ function display(){
   const n=state.counts.filter(Boolean).length,d=extras(state.counts);
   el('w-progress').textContent=n+' / '+books.length;
   el('w-count').textContent='Книг в альбоме: '+n+' из 30　·　Лишних копий: '+d;
-  openButton.disabled=busy;tradeButton.disabled=busy||d<3;
+  openButton.disabled=busy||!owner||!ready||used;
+  openButton.textContent=used?'Кейсов нет · 0':busy?'Открываем…':ready?'Открыть кейс · 1':'Проверяем кейс…';
   book.innerHTML=books.map((b,i)=>{
     const count=state.counts[i],own=count>0;
     return `<button type="button" class="w-card ${!own?'w-locked':b.tier===2?'w-gold':''}" style="--tone:${b.tone}" data-tome="${i}" aria-pressed="${state.pin===i}" ${own&&!busy?'':'disabled'} title="${own?(state.pin===i?'Снять с профиля':'Закрепить у ника'):'Пока не выпала'}">
@@ -252,25 +244,73 @@ function display(){
   medal.innerHTML=chosen?art(state.pin):'';
   medal.title=chosen?chosen.name+' '+chosen.buff:'';
   medal.setAttribute('aria-label',medal.title);
-  el('w-save').textContent=storageOK?(owner==='guest'?'Гостевой альбом в этом браузере. Войди через Steam, чтобы перенести книги в свой профиль.':'Альбом и значок профиля хранятся на этом устройстве в этом браузере.'):'Хранилище недоступно. Коллекция останется только до закрытия страницы.';
-  el('w-import').hidden=owner==='guest'||busy||!read('guest').counts.some(Boolean);
+  el('w-save').textContent=storageOK?'Стартовая книга привязана к Steam. Значок и тестовая коллекция сохраняются в этом браузере.':'Стартовая книга привязана к Steam. Локальное сохранение отключено.';
 }
 function ribbon(ids){
   reel.innerHTML=ids.map(i=>`<span style="--tone:${books[i].tone}">${art(i)}${books[i].name}</span>`).join('');
 }
 function slide(x){reel.style.transform='translate3d('+(-68-136*x)+'px,0,0)'}
+let ready=false,used=false,recheck;
+function identity(){
+  const steam=el('account').textContent.match(/^SteamID (765\d{14})$/);
+  return steam&&!el('logout').hidden&&el('tagline').textContent==='STEAM / МОЙ ПРОФИЛЬ'?steam[1]:'';
+}
+async function json(url){
+  const res=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(8000)});
+  if(!res.ok)throw Error();
+  return res.json();
+}
+async function credentials(user){
+  const key=localStorage.getItem('zipline.steam'),secret=localStorage.getItem('zipline.proof');
+  if(!/^[a-f0-9]{64}$/.test(key)||!/^[a-f0-9]{64}$/.test(secret))throw Error();
+  const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(secret));
+  if(Array.from(new Uint8Array(hash),v=>v.toString(16).padStart(2,'0')).join('')!==key)throw Error();
+  const db=(await json('patches/realtime.json')).realtimeUrl;
+  const session=await json(db+'/steamLogin/verified/'+key+'.json');
+  if(session?.steam!==user||!(session.expires>Date.now())||identity()!==user)throw Error();
+  return {db,secret,path:db+'/live/starterCases/'+(BigInt(user)-76561197960265728n)+'.json'};
+}
+function receive(row){
+  if(!Number.isInteger(row?.book)||!books[row.book]||!/^[a-f0-9]{32}$/.test(row.claim))throw Error();
+  used=true;ready=false;
+  if(state.claim!==row.claim){state.counts[row.book]++;state.claim=row.claim;save()}
+  ribbon([3,5,11,row.book,8,6,14]);slide(3);
+  drop.textContent='Стартовый кейс открыт · '+books[row.book].name+' '+books[row.book].buff;
+  display();
+}
+async function check(user,token){
+  const valid=()=>token===activeSpin&&owner===user&&identity()===user;
+  try{
+    const {db,path}=await credentials(user);
+    const [row,status]=await Promise.all([json(path),json(db+'/steamLogin/verified/status.json')]);
+    if(!valid())return;
+    if(row){receive(row);return}
+    if(status?.starter&&status.expires>Date.now()){
+      ready=true;display();drop.textContent='Доступен один стартовый кейс';return;
+    }
+    drop.textContent='Сервер кейсов обновляется. Повторим проверку автоматически.';
+  }catch{
+    if(!valid())return;
+    drop.textContent='Не удалось проверить кейс. Если сессия истекла, войди через Steam заново.';
+  }
+  recheck=setTimeout(()=>check(user,token),30000);
+}
 function sync(){
-  const steam=el('account').textContent.match(/SteamID (765\d{14})/);
-  const own=steam&&!el('logout').hidden&&el('tagline').textContent.includes('МОЙ ПРОФИЛЬ');
-  panel.hidden=!!steam&&!own;
-  if(panel.hidden){medal.replaceChildren();return}
-  const user=own?steam[1]:'guest';
-  if(owner===user)return;
-  owner=user;activeSpin++;cancelAnimationFrame(frame);busy=false;
+  const user=identity();
+  if(user&&owner===user)return;
+  clearTimeout(recheck);
+  owner=user;activeSpin++;cancelAnimationFrame(frame);busy=ready=used=false;
   panel.classList.remove('w-spinning');
-  state=read(owner);display();
+  panel.hidden=!user&&el('account').textContent.startsWith('SteamID ');
   ribbon([3,5,11,0,8,6,14]);slide(3);
-  drop.textContent='Испытай удачу · открытие бесплатно';
+  if(!user){
+    medal.replaceChildren();book.replaceChildren();openButton.disabled=true;
+    openButton.textContent='Войди через Steam';drop.textContent='Открой свой профиль через кнопку входа выше.';
+    el('w-progress').textContent='Только для своего профиля';
+    el('w-count').textContent=el('w-save').textContent='';return;
+  }
+  state=read(owner);display();
+  drop.textContent='Проверяем профиль Steam…';check(user,activeSpin);
 }
 function unlock(){
   if(silent)return;
@@ -299,19 +339,39 @@ sound.onclick=()=>{
   try{localStorage.setItem('zl-tome-mute',silent?'1':'0')}catch{}
   unlock();chime(840,.14,.05);
 };
-function spin(trade){
-  if(busy||panel.hidden)return;
-  if(storageOK)state=read(owner);
-  const win=prize(state.counts,trade);
-  if(!win){display();return}
-  const {id,next}=win,b=books[id],token=++activeSpin;
-  const isNew=!state.counts[id];
-  busy=true;unlock();chime(195,.11,.08,'triangle');
-  state.counts=next;save();
-  openButton.disabled=tradeButton.disabled=true;
-  el('w-import').hidden=true;
-  book.querySelectorAll('button').forEach(button=>button.disabled=true);
-  const ids=Array.from({length:39},()=>prize(Array(30).fill(0),false).id);
+async function spin(){
+  if(!owner||owner!==identity()||!ready||used||busy||panel.hidden)return;
+  const user=owner,token=++activeSpin;
+  busy=true;unlock();display();drop.textContent='Подтверждаем открытие…';
+  let row,claim;
+  try{
+    const {db,path,secret}=await credentials(user);
+    if(token!==activeSpin)return;
+    const existing=await json(path);
+    if(token!==activeSpin)return;
+    if(existing){busy=false;receive(existing);return}
+    claim=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
+    const body=JSON.stringify(new URLSearchParams({state:secret,starter:claim}).toString());
+    const res=await fetch(db+'/steamLogin/inbox/'+claim[0]+'.json',{method:'PUT',body,signal:AbortSignal.timeout(9000)});
+    if(!res.ok)throw Error();
+    for(let i=0;i<15&&!row;i++){
+      await new Promise(resolve=>setTimeout(resolve,1000));
+      if(token!==activeSpin)return;
+      row=await json(path);
+    }
+    if(!row||!Number.isInteger(row.book)||!books[row.book])throw Error();
+    if(token!==activeSpin||user!==identity())return;
+    if(row.claim!==claim){busy=false;receive(row);return}
+  }catch{
+    if(token!==activeSpin)return;
+    busy=ready=false;display();drop.textContent='Проверяем, удалось ли открыть кейс…';
+    recheck=setTimeout(()=>check(user,token),2500);return;
+  }
+  const id=row.book,b=books[id],isNew=!state.counts[id];
+  used=true;ready=false;
+  state.counts[id]++;state.claim=claim;save();
+  chime(195,.11,.08,'triangle');
+  const ids=Array.from({length:39},filler);
   ids[33]=id;ribbon(ids);slide(3);
   drop.textContent='Барабан вращается…';drop.style.color='';
   panel.classList.add('w-spinning');
@@ -337,30 +397,21 @@ function spin(trade){
   }
   frame=requestAnimationFrame(step);
 }
-openButton.onclick=()=>spin(false);
-tradeButton.onclick=()=>spin(true);
+openButton.onclick=spin;
 book.onclick=e=>{
   const button=e.target.closest('button[data-tome]');
-  if(busy||!button)return;
+  if(busy||!button||!owner||identity()!==owner)return;
   const id=Number(button.dataset.tome);
   if(!state.counts[id])return;
   state.pin=state.pin===id?-1:id;
   save();display();book.children[id]?.focus({preventScroll:true});
   drop.style.color='';drop.textContent=state.pin<0?'Значок снят':'У ника · '+books[id].name;
 };
-el('w-import').onclick=()=>{
-  if(owner==='guest'||busy)return;
-  const guest=read('guest');
-  state.counts=state.counts.map((v,i)=>v+guest.counts[i]);
-  if(state.pin===-1)state.pin=guest.pin;
-  save();
-  if(storageOK)localStorage.removeItem(storeKey('guest'));
-  display();drop.textContent=storageOK?'Гостевые книги в альбоме':'Не удалось сохранить альбом';
-};
 const watcher=new MutationObserver(sync);
 for(const id of ['account','tagline','logout'])watcher.observe(el(id),{childList:true,subtree:true,attributes:true,attributeFilter:['hidden']});
 window.addEventListener('storage',e=>{
-  if(!busy&&e.key===storeKey(owner)){state=read(owner);display()}
+  if(e.key==='zipline.steam' || e.key==='zipline.proof'||e.key===null){location.reload();return}
+  if(!busy&&owner&&e.key===storeKey(owner)){state=read(owner);display();if(state.claim){used=true;ready=false;display()}}
 });
 function jump(){if(location.hash==='#winter'){panel.open=true;panel.scrollIntoView({block:'start'});}}
 window.addEventListener('hashchange',jump);
