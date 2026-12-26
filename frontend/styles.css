@@ -1323,3 +1323,8 @@ body.tl-dragging, body.tl-dragging * { cursor: grabbing !important; }
   .meta-pick { display: none; }
   .patch-cols { grid-template-columns: 1fr; }
 }
+
+@media(min-width:1040px){
+  .masthead .nav-link {padding-inline:7px;letter-spacing:.06em}
+  .masthead .nav {gap:3px}
+}

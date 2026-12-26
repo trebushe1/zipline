@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>zipline — киберспорт Deadlock</title>
+  <meta name="description" content="Турниры Deadlock, ближайшие матчи, прямые эфиры и результаты серий.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Anonymous+Pro:ital,wght@0,400;0,700;1,400;1,700&display=swap" rel="stylesheet">
+  <link rel="icon" href="assets/icon.png" type="image/png">
+  <meta name="theme-color" content="#ebebe9">
+  <link rel="stylesheet" href="styles.css">
+  <script>
+    // Pick the theme before first paint: saved choice, else the system setting.
+    (() => {
+      let t;
+      try { t = localStorage.getItem("theme"); } catch {}
+      document.documentElement.dataset.theme = t || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    })();
+  </script>
+  <link rel="stylesheet" href="esports.css">
+</head>
+<body>
+  <header class="masthead">
+    <div class="wrap masthead-inner">
+      <a class="brand" href="./" aria-label="zipline — на главную">
+        <img class="brand-logo day" src="assets/logo.png" alt="Zipline" width="560" height="263">
+        <img class="brand-logo night" src="assets/logo-white.png" alt="Zipline" width="420" height="151">
+        <span class="brand-tag">Deadlock<br>новости и разведка</span>
+      </a>
+      <div class="masthead-end">
+        <nav class="nav" aria-label="Разделы">
+          <a class="nav-link" href="./">Разработчики</a>
+          <a class="nav-link" href="changes.html">Изменения</a>
+          <a class="nav-link" href="heroes.html">Герои</a>
+          <a class="nav-link" href="tierlist.html">Тир-лист</a>
+          <a class="nav-link" href="items.html">Предметы</a>
+          <a class="nav-link" href="reddit.html">Reddit</a>
+          <a class="nav-link" href="meta.html">Мета</a>
+          <a class="nav-link active" href="esports.html" aria-current="page">Киберспорт</a>
+          <a class="nav-link" href="profile.html">Профиль</a>
+        </nav>
+        <button class="theme-toggle" id="theme-toggle" type="button" role="switch" aria-checked="false" aria-label="Ночная тема">
+          <span class="t-day"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="currentColor" stroke-width="2"/></svg>День</span>
+          <span class="t-night"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="currentColor"/></svg>Ночь</span>
+        </button>
+      </div>
+    </div>
+    <div class="cable" aria-hidden="true"><span class="cable-rider"></span></div>
+  </header>
+<main class="wrap arena">
+  <header class="arena-title"><h1>Киберспорт</h1><span id="health" role="status">Загружаем расписание…</span></header>
+  <div class="tools">
+    <nav aria-label="Матчи"><a href="#schedule" id="scheduleTab">Эфир и расписание</a><a href="#results" id="resultsTab">Результаты</a></nav>
+    <select id="league" aria-label="Турнир"><option value="">Все турниры</option></select>
+    <input type="search" id="search" placeholder="Поиск команды" aria-label="Поиск команды">
+  </div>
+  <div id="board"></div>
+  <footer>Время указано для вашего часового пояса · <span id="zone"></span><br>
+    Данные и изменения расписания — <a href="https://liquipedia.net/deadlock/Liquipedia:Matches" target="_blank" rel="noopener">Liquipedia Deadlock</a> ·
+    <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA 3.0</a>. Счёт может обновляться с задержкой.</footer>
+</main>
+<dialog id="watch"><div><strong></strong><button class="btn" aria-label="Закрыть">×</button></div><section></section><a target="_blank" rel="noopener">Открыть на Twitch ↗</a></dialog>
+<script type="module" src="esports.js"></script>
+</body></html>

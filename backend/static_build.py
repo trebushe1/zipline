@@ -103,6 +103,16 @@ def export(last_poll: dict) -> None:
     bust_cache(SITE / "reddit.html", ("styles.css", "reddit.js"))
     bust_cache(SITE / "items.html", ("styles.css", "items.js"))
     bust_cache(SITE / "tierlist.html", ("styles.css", "tierlist.js"))
+    bust_cache(SITE / "esports.html", ("styles.css", "esports.css", "esports.js"))
+    snapshot = {}
+    if config.FIREBASE_DB_URL:
+        try:
+            resp = httpx.get(f"{config.FIREBASE_DB_URL}/live/esports.json", timeout=10)
+            resp.raise_for_status()
+            snapshot = resp.json() or {}
+        except Exception as exc:
+            print(f"::warning::esports snapshot unavailable: {exc}")
+    (SITE / "esports.json").write_text(json.dumps(snapshot, ensure_ascii=False), encoding="utf-8")
     bust_cache(SITE / "meta.html", ("styles.css", "meta.js"))
     (SITE / "meta.json").write_text(json.dumps(meta_snapshot(), ensure_ascii=False), encoding="utf-8")
     (SITE / "reddit.json").write_text(json.dumps(reddit_snapshot(), ensure_ascii=False), encoding="utf-8")
