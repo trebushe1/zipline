@@ -11,7 +11,7 @@ from urllib.parse import parse_qsl
 import httpx
 
 from . import config
-from .reward_stack import grant_copy
+from .reward_stack import grant_item, move_stack
 
 log = logging.getLogger("zipline.login")
 ENDPOINT = "https://steamcommunity.com/openid/login"
@@ -161,7 +161,7 @@ async def claim_starter(site, client, query):
     path = f"/live/itemCases/{account}.json"
     response = await client.put(config.FIREBASE_DB_URL + path,
         headers={"Authorization": f"Bearer {await site._token()}", "if-match": "null_etag"},
-        json=grant_copy(None, item, fields["starter"], int(time.time()*1000)), timeout=10)
+        json=grant_item(None, item, fields["starter"], int(time.time()*1000)), timeout=10)
     if response.status_code != 412:
         response.raise_for_status()
 
@@ -178,10 +178,41 @@ async def move_reward(site, client, query):
     account = int(session["steam"]) - 76561197960265728
     if not 0 < account < 2**32:
         return
-    path = f"live/itemCases/{account}"
-    row = await site.get(client, path)
-    if row and row.get("claim") == match[2] and row.get("item"):
-        await site.put(client, path + "/slot", int(match[3]))
+    await update_inventory(site, client, account, lambda row: move_stack(row, match[2], int(match[3])))
+
+
+async def update_inventory(site, client, account, change):
+    """Compare-and-set prevents concurrent grants and equipment swaps from losing items."""
+    url = f"{config.FIREBASE_DB_URL}/live/itemCases/{account}.json"
+    headers = {"Authorization": f"Bearer {await site._token()}"}
+    for _ in range(4):
+        res = await client.get(url, headers={**headers, "X-Firebase-ETag": "true"}, timeout=10)
+        res.raise_for_status()
+        row = res.json()
+        updated = change(row)
+        if updated == row:
+            return
+        saved = await client.put(url, headers={**headers, "if-match": res.headers["etag"]},
+                                 json=updated, timeout=10)
+        if saved.status_code != 412:
+            saved.raise_for_status()
+            return
+    raise ValueError("Concurrent inventory change")
+
+
+async def grant_extra(site, client, account, item, grant_id):
+    """Server-only entry point for future case rewards, never exposed in the browser inbox."""
+    if not 0 < account < 2**32 or not re.fullmatch("[0-9a-f]{32}", grant_id):
+        raise ValueError("Invalid grant")
+    if not any(item in tier for tier in CASE_TIERS):
+        raise ValueError("Unknown shop item")
+
+    def apply(row):
+        if not row:
+            raise ValueError("Open the starter case first")
+        return grant_item(row, item, grant_id, int(time.time()*1000))
+
+    await update_inventory(site, client, account, apply)
 
 
 async def run(site):

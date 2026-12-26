@@ -165,10 +165,10 @@ export function describe(item){
 }
 export function strength(build,enemy=[]){
   let raw=50,bonus=0,penalty=0;
-  const links=new Set();
+  const links=new Set(),details=new Map();
   for(const item of build){
     raw+=item.power;
-    let count=0;
+    const partners=[];
     for(const other of build){
       if(other===item)continue;
       const link=pairs.find(([a,b])=>
@@ -176,15 +176,17 @@ export function strength(build,enemy=[]){
         (item.roles.includes(b)&&other.roles.includes(a)));
       if(link){
         links.add(link.join(' + '));
-        count++;
+        partners.push(other.name);
       }
     }
-    bonus+=item.power*.09*Math.min(2,count);
+    const percent=9*Math.min(2,partners.length);
+    details.set(item.key,{partners,percent});
+    bonus+=item.power*percent/100;
     if(enemy.some(e=>e.counters.some(role=>item.roles.includes(role))))penalty+=item.power*.18;
   }
   // One cheap counter cannot suppress an entire build.
   penalty=Math.min(penalty,enemy.reduce((sum,e)=>sum+(e.counters.length?e.power*.5:0),0));
-  return {total:raw+bonus-penalty,bonus,penalty,links:[...links]};
+  return {total:raw+bonus-penalty,bonus,penalty,details,links:[...links]};
 }
 export function matchup(a,b){
   const left=strength(a,b),right=strength(b,a);

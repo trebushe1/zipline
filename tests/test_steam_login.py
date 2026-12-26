@@ -37,17 +37,60 @@ class SteamLogin(unittest.IsolatedAsyncioTestCase):
         self.fields["openid.response_nonce"] = "2020-01-01T00:00:00Zabc"
         self.assertIsNone(await login.verify(None, urlencode(self.fields)))
 
-    async def test_awards_require_browser_proof_and_use_session_owner(self):
+    async def test_moves_require_browser_proof_and_use_session_owner(self):
         from unittest.mock import AsyncMock
         site = AsyncMock()
         async def lookup(client, path):
             if path == "steamLogin/verified/" + login.hashlib.sha256(self.state.encode()).hexdigest():
                 return {"steam":self.steam, "expires":login.time.time()*1000+10000}
         site.get.side_effect = lookup
-        query = urlencode(dict(state=self.state, awards="small,globe", skins="18,6", revision="b"*16))
-        for bad in (query+"&owner=1", query.replace(self.state, "c"*64), query.replace("small","fake"), query.replace("18","999")):
-            await login.publish_collection(site, None, bad)
-        site.put.assert_not_awaited()
-        await login.publish_collection(site, None, query)
-        site.put.assert_awaited_once_with(None, "live/eventAwards/86745912",
-                                          {"awards":["globe","small"],"skins":[6,18],"revision":"b"*16})
+        from unittest.mock import patch
+        query = urlencode(dict(state=self.state, equip="b"*32, slot=51))
+        with patch.object(login, "update_inventory", new_callable=AsyncMock) as update:
+            for bad in (query+"&owner=1", query.replace(self.state, "c"*64), query.replace("51","52")):
+                await login.move_reward(site, None, bad)
+            update.assert_not_awaited()
+            await login.move_reward(site, None, query)
+            update.assert_awaited_once()
+            self.assertEqual(update.await_args.args[2], 86745912)
+            apply = update.await_args.args[3]
+            row = {"item":"upgrade_long_range","claim":"b"*32}
+            self.assertEqual(apply(row)["slot"],51)
+            self.assertEqual(apply(dict(row, claim="c"*32)),dict(row, claim="c"*32))
+
+    def test_inventory(self):
+        from backend.reward_stack import grant_item, move_stack, stacks
+        row = None
+        for i, item in enumerate(login.CASE_TIERS[0][:13]):
+            row = grant_item(row, item, f"{i:032x}", 0)
+            if i<12:
+                row = move_stack(row, f"{i:032x}", 40+i)
+        self.assertEqual([x.get("slot",0) for x in stacks(row)], [*range(40,52),0])
+        row = grant_item(row,login.CASE_TIERS[0][1],"a"*32,1)
+        self.assertEqual(grant_item(row,login.CASE_TIERS[0][1],"a"*32,2),row)
+        self.assertEqual(stacks(row)[1]["copies"],2)
+        swapped = stacks(move_stack(row, f"{1:032x}", 0))
+        self.assertEqual((swapped[1]["slot"],swapped[-1]["slot"]),(0,41))
+
+    async def test_grant_retries_after_concurrent_move(self):
+        import json
+        from unittest.mock import AsyncMock, patch
+        site = AsyncMock()
+        site._token.return_value = "test"
+        row = dict(item="upgrade_long_range", claim="1"*32, slot=0)
+        writes = []
+
+        def database(req):
+            if req.method == "GET":
+                return httpx.Response(200, json=row, headers={"etag":str(len(writes))})
+            self.assertEqual(req.headers["if-match"], str(len(writes)))
+            writes.append(json.loads(req.content))
+            if len(writes)==1:
+                row["slot"] = 51
+                return httpx.Response(412)
+            return httpx.Response(200)
+        with patch.object(login.config, "FIREBASE_DB_URL", "https://example.test"):
+            async with httpx.AsyncClient(transport=httpx.MockTransport(database)) as client:
+                await login.grant_extra(site, client, 123, "upgrade_clip_size", "2"*32)
+        self.assertEqual(writes[-1]["slot"],51)
+        self.assertEqual(writes[-1]["extras"]["upgrade_clip_size"]["slot"],0)

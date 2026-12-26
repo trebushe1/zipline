@@ -11,3 +11,44 @@ def grant_copy(previous, item, grant_id, now):
         return previous
     return {**previous, "extraGrants": {**grants, grant_id: True},
             "copies": previous.get("copies", 1) + 1}
+
+
+def stacks(row):
+    """The original starter remains at the root for backward compatibility."""
+    return [row, *row.get("extras", {}).values()] if row else []
+
+
+def grant_item(row, item, grant_id, now):
+    """Apply a trusted grant exactly once, without changing equipped positions."""
+    existing = stacks(row)
+    if any(grant_id == x["claim"] or grant_id in x.get("extraGrants", {}) for x in existing):
+        return row
+    if not row or row["item"] == item:
+        return grant_copy(row, item, grant_id, now)
+    extras = dict(row.get("extras", {}))
+    if item in extras:
+        extras[item] = grant_copy(extras[item], item, grant_id, now)
+    else:
+        taken = {x.get("slot", 0) for x in existing}
+        slot = next((i for i in range(40) if i not in taken), None)
+        if slot is None:
+            raise ValueError("Chest full")
+        extras[item] = dict(grant_copy(None, item, grant_id, now), slot=slot)
+    return dict(row, extras=extras)
+
+
+def move_stack(row, claim, slot):
+    """Move or swap complete stacks in one write."""
+    from copy import deepcopy
+    if not row or not 0 <= slot < 52:
+        return row
+    updated = deepcopy(row)
+    entries = stacks(updated)
+    source = next((x for x in entries if x["claim"] == claim), None)
+    if source is None or source.get("slot", 0) == slot:
+        return row
+    target = next((x for x in entries if x.get("slot", 0) == slot), None)
+    if target:
+        target["slot"] = source.get("slot", 0)
+    source["slot"] = slot
+    return updated

@@ -173,6 +173,7 @@
   <div id="notice" role="status"></div>
 <section id="power" class="panel" hidden>
     <div class="odds"><strong>Сила профиля · <span id="power-value"></span></strong><small>База 50 + надетые предметы</small></div>
+    <details id="links" hidden><summary style="cursor:pointer"></summary><div id="partners"></div></details>
   </section>
 <details id="winter">
   <summary><span>✦ КЕЙС · SINNER’S SACRIFICE</span><span id="w-progress">Коллекция</span></summary>
@@ -226,7 +227,7 @@
 
 <script type="module" src="profile.js?v=session3"></script>
 <script type="module">
-import {describe,strength,stack} from "./power.js?v=2";
+import {describe,strength,stack} from "./power.js?v=3";
 // Standard shop snapshot 6965. Keep in sync with CASE_TIERS.
 const catalog=[["upgrade_close_range","Close Quarters","weapon",0],
 ["upgrade_clip_size","Extended Magazine","weapon",0],
@@ -482,7 +483,7 @@ function prize(row){
   return items.findIndex(b=>b.key===row.item);
 }
 const chest=el('chest'),tab=el('chest-tab'),gear=el('inventory'),grid=el('chest-grid');
-let copies=1,reward=-1,position=0,picked=false,moving=false,dragSource=null;
+let slots=Array(52).fill(null),picked=null,moving=false,dragSource=null;
 function toggleChest(show){
   if(show)panel.open=false;
   chest.hidden=!show;tab.setAttribute('aria-pressed',String(show));
@@ -490,7 +491,7 @@ function toggleChest(show){
 }
 tab.onclick=()=>{toggleChest(chest.hidden);if(!chest.hidden)gear.scrollIntoView({block:'start'})};
 el('modes').addEventListener('click',()=>toggleChest(false));
-const fmt=n=>Number(n.toFixed(1)).toLocaleString('ru');
+const fmt=n=>Number(n.toFixed(3)).toLocaleString('ru');
 let view=null;
 function badge(item){
   return '<span class="rank-mark">'+(item.rank||'I')+'</span>';
@@ -503,44 +504,66 @@ function describePower(item){
 }
 function showPower(){
   el('power').hidden=gear.hidden;
-  el('power-value').textContent=view?fmt(strength(view).total):'…';
+  const result=view&&strength(view);
+  el('power-value').textContent=result?fmt(result.total):'…';
+  el('links').hidden=!result?.bonus;
+  el('links').querySelector('summary').textContent=result?'Синергия · +'+fmt(result.bonus)+' силы':'';
+  el('partners').replaceChildren();
+  for(const item of view||[]){
+    const {partners,percent}=result.details.get(item.key);
+    if(!percent)continue;
+    const line=document.createElement('p');
+    line.textContent=item.name+' +'+percent+'% · '+partners.join(', ');
+    el('partners').append(line);
+  }
+  return result;
 }
-function cells(start,total){
+function cells(start,total,result){
   return Array.from({length:total},(_,i)=>{
-    const slot=start+i,active=slot===position&&reward>=0;
-    const label=(start?'Инвентарь ':'Сундук ')+(i+1)+(active?' · '+items[reward].name+' · '+items[reward].buff+' · '+describePower(stack(items[reward],copies)):'');
-    return `<button type="button" class="gear-slot" data-slot="${slot}" aria-label="${label}" title="${label}" aria-pressed="${active&&picked}" draggable="${!!owner&&active&&!moving}" ${!owner||moving?'disabled':''}>${active?art(reward)+badge(stack(items[reward],copies)):'·'}</button>`;
+    const slot=start+i,entry=slots[slot],it=entry?.it;
+    const percent=start&&it?result.details.get(it.key).percent:0;
+    const label=(start?'Инвентарь ':'Сундук ')+(i+1)+(it?' · '+it.name+' · '+it.buff+' · '+describePower(it)+(percent?' · Синергия +'+percent+'%':''):'');
+    return `<button type="button" class="gear-slot" data-slot="${slot}" aria-label="${label}" title="${label}" aria-pressed="${picked===slot}" draggable="${!!owner&&!!it&&!moving}" ${!owner||moving?'disabled':''}>${it?art(entry.id)+badge(it):'·'}</button>`;
   }).join('');
 }
 function paintGear(message=''){
-  const equipped=position>=40&&reward>=0;
-  const build=equipped?[stack(items[reward],copies)]:[];
-  view=build;
-  showPower();
-  gear.innerHTML='<small>Инвентарь</small><section>'+cells(40,12)+'</section><footer role="status"></footer>';
+  view=slots.slice(40).filter(Boolean).map(e=>e.it);
+  const stored=slots.slice(0,40).filter(Boolean).length;
+  const result=showPower();
+  gear.innerHTML='<small>Инвентарь</small><section>'+cells(40,12,result)+'</section><footer role="status"></footer>';
   grid.innerHTML=owner?cells(0,40):'';
-  const hint=message||(picked?'Выбери свободную ячейку':moving?'Сохраняем…':'');
+  const hint=message||(picked!==null?'Выбери ячейку для переноса или обмена':moving?'Сохраняем…':'');
   gear.querySelector('footer').textContent=hint;
-  el('chest-note').textContent=hint||(reward<0?'Здесь появится предмет из кейса.':equipped?'Выбери надетый предмет и нажми на ячейку сундука, чтобы снять его.':items[reward].name+' · Перетащи предмет в инвентарь или нажми на него и выбери ячейку сверху.');
-  tab.textContent='Сундук · '+(reward>=0&&!equipped?1:0)+'/40';
+  el('chest-note').textContent=hint||(stored||view.length?'Перетащи предмет или выбери его и нажми на другую ячейку. Занятые ячейки поменяются местами.':'Здесь появится предмет из кейса.');
+  tab.textContent='Сундук · '+stored+'/40';
 }
-function inventory(id=-1,slot=0,label='',amount=1){
-  copies=stack(items[id]||items[0],amount).copies;
-  reward=id;position=Number.isInteger(slot)&&slot>=0&&slot<52?slot:0;
-  picked=moving=false;dragSource=null;
+function unpack(row){
+  const next=Array(52).fill(null),seen=new Set();
+  if(row)for(const entry of [row,...Object.values(row.extras||{})]){
+    const id=prize(entry),slot=entry.slot??0;
+    if(id<0||seen.has(id)||!Number.isInteger(slot)||slot<0||slot>=52||next[slot])throw Error('Invalid inventory');
+    seen.add(id);
+    next[slot]={id,claim:entry.claim,it:stack(items[id],entry.copies)};
+  }
+  return next;
+}
+function inventory(row=null,label=''){
+  slots=unpack(row);
+  picked=dragSource=null;moving=false;
   gear.hidden=!/^SteamID 765\d{14}$/.test(el('account').textContent);
   tab.hidden=!owner;
   paintGear(label);
 }
-async function moveItem(slot){
-  if(!owner||owner!==identity()||moving||busy||reward<0||!Number.isInteger(slot)||slot<0||slot>=52||slot===position)return;
-  const token=activeSpin,user=owner,old=position;
-  position=slot;picked=false;moving=true;paintGear();
+async function moveItem(slot,from){
+  if(!owner||owner!==identity()||moving||busy||!slots[from]||!Number.isInteger(slot)||slot<0||slot>=52||slot===from)return;
+  const token=activeSpin,user=owner,old=slots.slice(),claim=slots[from].claim;
+  [slots[from],slots[slot]]=[slots[slot],slots[from]];
+  picked=null;moving=true;paintGear();
   let path;
   try{
     const auth=await credentials(user);path=auth.path;
     if(token!==activeSpin)return;
-    const query=new URLSearchParams({state:auth.secret,equip:state.claim,slot:String(slot)});
+    const query=new URLSearchParams({state:auth.secret,equip:claim,slot:String(slot)});
     const res=await fetch(auth.db+'/steamLogin/inbox/'+random(16).toString(16)+'.json',{method:'PUT',body:JSON.stringify(query.toString()),signal:AbortSignal.timeout(9000)});
     if(!res.ok)throw Error();
     for(let i=0;i<12;i++){
@@ -548,37 +571,38 @@ async function moveItem(slot){
       if(token!==activeSpin)return;
       const row=await json(path);
       if(token!==activeSpin)return;
-      if(row?.claim===state.claim&&row.slot===slot){moving=false;paintGear();return}
+      if(unpack(row)[slot]?.claim===claim){inventory(row);return}
     }
     throw Error();
   }catch{
     if(token!==activeSpin)return;
-    position=old;moving=false;paintGear('Не удалось подтвердить перенос. Обнови страницу.');
+    slots=old;moving=false;paintGear('Не удалось подтвердить перенос. Обнови страницу.');
   }
 }
 for(const area of [grid,gear]){
   const target=e=>e.target.closest('[data-slot]');
   area.addEventListener('click',e=>{
-    if(!target(e)||moving||!owner||reward<0)return;
+    if(!target(e)||moving||!owner||busy)return;
     const slot=Number(target(e).dataset.slot);
-    if(slot===position){
-      picked=!picked;paintGear();
-      if(picked){
-        toggleChest(true);
-        (position<40?gear:chest).scrollIntoView({block:'nearest'});
-      }
-    }else if(picked)moveItem(slot);
+    if(picked!==null&&picked!==slot){moveItem(slot,picked);return}
+    if(!slots[slot])return;
+    picked=picked===slot?null:slot;paintGear();
+    if(picked!==null){
+      toggleChest(true);
+      (slot<40?gear:chest).scrollIntoView({block:'nearest'});
+    }
   });
   area.addEventListener('dragstart',e=>{
-    if(!owner||moving||reward<0||!target(e)||Number(target(e).dataset.slot)!==position){e.preventDefault();return}
-    dragSource=position;e.dataTransfer.setData('text/plain',String(position));e.dataTransfer.effectAllowed='move';
+    const from=Number(target(e)?.dataset.slot);
+    if(!owner||moving||busy||!slots[from]){e.preventDefault();return}
+    dragSource=from;e.dataTransfer.setData('text/plain',String(from));e.dataTransfer.effectAllowed='move';
     toggleChest(true);
   });
   area.addEventListener('dragover',e=>{if(dragSource!==null&&target(e))e.preventDefault()});
   area.addEventListener('dragend',()=>{dragSource=null});
   area.addEventListener('drop',e=>{
     e.preventDefault();
-    if(dragSource===position&&target(e)){dragSource=null;moveItem(Number(target(e).dataset.slot))}
+    if(dragSource!==null&&target(e)){const from=dragSource;dragSource=null;moveItem(Number(target(e).dataset.slot),from)}
   });
 }
 async function publicInventory(token){
@@ -587,15 +611,17 @@ async function publicInventory(token){
   try{
     const db=(await json('patches/realtime.json')).realtimeUrl;
     const row=await json(db+'/live/itemCases/'+(BigInt(steam)-76561197960265728n)+'.json');
-    if(token===activeSpin)inventory(prize(row),row?.slot,'',row?.copies);
-  }catch{if(token===activeSpin){inventory(-1,0,'Инвентарь недоступен');view=null;showPower()}}
+    if(token===activeSpin)inventory(row);
+  }catch{if(token===activeSpin){inventory(null,'Инвентарь недоступен');view=null;showPower()}}
 }
 function receive(row){
   const id=prize(row);
   if(id<0)throw Error();
   used=true;ready=false;
-  state.counts[id]=stack(items[id],row.copies).copies;state.claim=row.claim;save();
-  inventory(id,row.slot,'',row.copies);
+  inventory(row);
+  state.counts.fill(0);
+  for(const entry of slots)if(entry)state.counts[entry.id]=entry.it.copies;
+  state.claim=row.claim;save();
   ribbon([3,5,11,id,8,6,14]);slide(3);
   drop.textContent='Стартовый кейс открыт · '+items[id].name+' · '+items[id].buff;
   display();
@@ -735,7 +761,7 @@ async function spin(){
     if(t<1){frame=requestAnimationFrame(step);return}
     reel.children[33].classList.add('w-prize');
     busy=false;panel.classList.remove('w-spinning');
-    inventory(id,row.slot,'',row.copies);
+    inventory(row);
     drop.style.color=b.tone;
     drop.textContent=(isNew?'Новый предмет':'Повтор')+' · '+b.name+' '+b.buff+' · '+b.level+' · В сундуке';
     const f=[580,740,900,1050][b.tier];

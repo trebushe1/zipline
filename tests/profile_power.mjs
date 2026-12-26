@@ -45,3 +45,7 @@ assert.equal(full.length,12);
 assert.equal(full[0].rank,'II');
 assert.equal(stack(item('Fleetfoot'),3).power,18);
 assert.equal(stack(item('Fleetfoot'),4).power,21);
+const duo=[item('Long Range'),item('Extended Magazine')];
+assert.equal(strength(duo).total,77.25);
+assert.equal(strength(duo).details.get(duo[0].key).percent,9);
+assert.equal(strength([...duo,item('Titanic Magazine'),item('Armor Piercer')]).details.get(duo[0].key).percent,18);
