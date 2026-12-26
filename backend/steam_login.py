@@ -10,7 +10,7 @@ from urllib.parse import parse_qsl
 
 import httpx
 
-from . import config
+from . import config, duels
 from .reward_stack import grant_item, move_stack
 
 log = logging.getLogger("zipline.login")
@@ -248,6 +248,9 @@ async def run(site):
                     if not query:
                         continue
                     try:
+                        if "&duel=" in query:
+                            await duels.receive(site, client, query, CASE_TIERS)
+                            continue
                         if "&equip=" in query:
                             await move_reward(site, client, query)
                             continue

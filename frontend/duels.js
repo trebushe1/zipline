@@ -1,0 +1,204 @@
+import {matchup,stack,describe} from './power.js?v=3';
+
+const $=id=>document.getElementById(id);
+const base=76561197960265728n;
+const token=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const fmt=n=>Number(n.toFixed(2)).toLocaleString('ru');
+const names=new Map();
+const responses={
+  sent:'Вызов отправлен. У соперника пять минут на ответ.',declined:'Вызов отклонён.',
+  cancelled:'Вызов отменён.',expired:'Этот вызов уже закрыт.',pending:'У тебя уже есть исходящий вызов.',
+  limit:'Эта пара уже сыграла три боя за последние 24 часа.',busy:'Дождись завершения предыдущего боя.',
+  incoming:'Соперник уже вызвал тебя. Проверь входящие.',wait:'Между вызовами должно пройти 15 секунд.',
+  fought:'Бой завершён. Рейтинг обновлён.',retry:'Повтори действие через несколько секунд.'
+};
+async function read(path){
+  const res=await fetch(path,{cache:'no-store',signal:AbortSignal.timeout(8000)});
+  if(!res.ok)throw Error('offline');
+  return res.json();
+}
+function action(text,verb,other,id=''){
+  return `<button class="btn" data-duel="${verb}" data-other="${other}" data-id="${id}">${text}</button>`;
+}
+function player(id){
+  return `<a href="?player=${id}" data-fighter="${id}">Игрок ${id}</a>`;
+}
+async function portraits(box){
+  const links=[...box.querySelectorAll('[data-fighter]')];
+  const missing=[...new Set(links.map(a=>a.dataset.fighter).filter(id=>!names.has(id)))];
+  if(missing.length)try{
+    for(const obj of await read('https://api.deadlock-api.com/v1/players/steam?account_ids='+missing.join(','))){
+      names.set(String(obj.account_id),obj);
+    }
+  }catch{}
+  for(const a of links){
+    const who=names.get(a.dataset.fighter);
+    if(!who||!a.isConnected)continue;
+    a.textContent=who.personaname||a.textContent;
+    if(/^https:\/\/avatars\.steamstatic\.com\//.test(who.avatarmedium)){
+      const img=document.createElement('img');img.src=who.avatarmedium;img.alt='';a.prepend(img);
+    }
+  }
+}
+
+let generation=0,animation=0,interval,visibleBattle;
+const box=$('duels'),dialog=$('duel-arena');
+dialog.onclose=()=>{animation++};
+function replay(battle,me){
+  const seq=++animation;
+  const hp=[100,100];
+  dialog.innerHTML=`<div class="duel-row"><strong>ZIPLINE / ДУЭЛЬ</strong><button class="btn" data-close>Закрыть</button></div>
+    <div class="duel-stage">${battle.players.map((id,i)=>{
+      const s=battle.stats[i],odds=(i?10000-battle.odds:battle.odds)/100;
+      return `<section class="fighter">${player(id)}<strong>${fmt(odds)}%</strong>
+        <div class="duel-hp"><i></i></div><b>100 HP</b>
+        <small>${fmt(s.total)} силы</small><small>Связки +${fmt(s.bonus)} · Контрпредметы −${fmt(s.penalty)}</small></section>`
+    }).join('')}</div>
+    <div class="duel-log" role="status">Бой начинается</div>
+    <button class="btn" data-skip>К результату</button>`;
+  const fighters=dialog.querySelectorAll('.fighter');
+  const log=dialog.querySelector('.duel-log');
+  const skip=dialog.querySelector('[data-skip]');
+  dialog.querySelector('[data-close]').onclick=()=>dialog.close();
+  dialog.showModal();
+  portraits(dialog);
+  function draw(){
+    fighters.forEach((f,i)=>{
+      f.querySelector('i').style.width=hp[i]+'%';
+      f.querySelector('b').textContent=hp[i]+' HP';
+    });
+  }
+  function finish(){
+    if(seq!==animation)return;
+    animation++;
+    for(const i of [0,1]){
+      const delta=battle.after[i]-battle.before[i];
+      const result=document.createElement('strong');
+      result.textContent=battle.after[i]+' MMR ('+(delta>0?'+':'')+delta+')';
+      fighters[i].append(result);
+    }
+    hp[0]=hp[1]=100;
+    for(const [target,damage] of battle.hits)hp[target]-=damage;
+    draw();
+    fighters[battle.winner].classList.add('champion');
+    log.textContent=battle.players[battle.winner]===me?'Победа':'Поражение';
+    skip.hidden=true;
+  }
+  skip.onclick=finish;
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches){finish();return}
+  battle.hits.forEach(([target,damage],i)=>setTimeout(()=>{
+    if(seq!==animation)return;
+    hp[target]-=damage;draw();
+    const dir=target?1:-1;
+    fighters[1-target].animate([{transform:'none'},{transform:'translateX('+dir*14+'px)'},{transform:'none'}],310);
+    fighters[target].animate([{filter:'brightness(2)'},{transform:'translateX('+dir*6+'px)'},{filter:'none'}],390);
+    log.textContent='Удар '+(i+1)+' · −'+damage+' HP';
+  },800+i*700));
+  setTimeout(finish,800+battle.hits.length*700);
+}
+
+export async function showDuels(profile,items){
+  const gen=++generation;
+  clearInterval(interval);
+  if(dialog.open)dialog.close();
+  visibleBattle=null;
+  box.hidden=false;
+  box.innerHTML='<small>Загружаем рейтинг…</small>';
+  const key=localStorage.getItem('zipline.steam'),secret=localStorage.getItem('zipline.proof');
+  let db,me=0,pending=false,refreshing=false,previous='',lastInvite='';
+  try{
+    db=(await read('patches/realtime.json')).realtimeUrl;
+    if(/^[a-f0-9]{64}$/.test(key)&&/^[a-f0-9]{64}$/.test(secret)){
+      const session=await read(db+'/steamLogin/verified/'+key+'.json').catch(()=>null);
+      if(session?.steam&&session.expires>Date.now())me=Number(BigInt(session.steam)-base);
+    }
+  }catch{if(gen===generation)box.textContent='Рейтинг временно недоступен';return}
+  if(gen!==generation)return;
+  const url=id=>db+'/live/duels/u'+id+'.json';
+  box.innerHTML=`<div class="duel-row"><b id="rating"></b><span id="duel-launch"></span></div>
+    <div id="duel-notice" role="status"></div><div id="duel-inbox"></div>
+    <details><summary>Правила дуэлей</summary>
+      <p>Оба начинают со 100 HP. При принятии вызова сервер сравнивает экипировку, ранги, связки и контрпредметы. Шанс победы от 1% до 99%. Анимация показывает уже рассчитанный бой.</p>
+      <p>Победа +25 MMR, поражение −25 до ближайшей достигнутой тысячи. Старт с нуля. До трёх боёв с одним соперником за скользящие 24 часа. Вызов действует 5 минут.</p>
+    </details>`;
+  const notice=$('duel-notice');
+  const byKey=new Map(items.map(item=>[item.key,item]));
+  async function loadGear(id){
+    const row=await read(db+'/live/itemCases/'+id+'.json');
+    return (row?[row,...Object.values(row.extras||{})]:[]).filter(it=>it.slot>=40&&it.slot<52)
+      .map(it=>stack(describe(byKey.get(it.item)),it.copies));
+  }
+  async function preview(){
+    const nodes=[...box.querySelectorAll('[data-chance]')];
+    if(!nodes.length)return;
+    const self=await loadGear(me);
+    await Promise.all(nodes.map(async n=>{
+      const rival=await loadGear(n.dataset.chance);
+      if(n.isConnected)n.textContent='Ваш шанс сейчас · '+fmt(matchup(self,rival).percent)+'%';
+    }));
+  }
+  async function refresh(){
+    if(gen!==generation||refreshing||pending||document.hidden)return;
+    refreshing=true;
+    try{
+      const [target,mine]=await Promise.all([read(url(profile)),me&&me!==profile?read(url(me)):null]);
+      if(gen!==generation||pending)return;
+      const self=(me===profile?target:mine)||{};
+      const now=Date.now();
+      const incoming=Object.values(self.in||{}).filter(x=>x.until>now);
+      const out=self.out?.until>now?self.out:null;
+      const last=self.last;
+      $('rating').textContent='PvP · '+(target?.mmr||0)+' MMR　'+(target?.wins||0)+' В / '+(target?.losses||0)+' П';
+      const fingerprint=JSON.stringify([incoming,out,last?.id,self.declined,Math.floor(now/30000)]);
+      if(fingerprint===previous)return;
+      previous=fingerprint;
+      if(lastInvite&&self.declined===lastInvite){notice.textContent='Соперник отклонил вызов.'}
+      lastInvite=out?.id;
+      const canChallenge=me&&me!==profile&&!out&&!incoming.some(x=>x.sender===profile);
+      $('duel-launch').innerHTML=canChallenge?`<small data-chance="${profile}"></small> `+action('Вызвать на дуэль','send',profile):
+        !me?'Войдите через Steam для дуэлей':'';
+      const rows=incoming.map(x=>`<div class="duel-row">${player(x.sender)}<small data-chance="${x.sender}"></small>
+        ${action('Принять','accept',x.sender,x.id)}${action('Отклонить','decline',x.sender,x.id)}</div>`);
+      if(out)rows.push(`<div class="duel-row">Ждём ответа ${player(out.to)} ${action('Отменить','cancel',out.to,out.id)}</div>`);
+      if(last){
+        const i=last.players.indexOf(me);
+        rows.push(`<div class="duel-row">Последний бой · ${i===last.winner?'Победа':'Поражение'} ${player(last.players[1-i])} ${action('Смотреть бой','watch',0)}</div>`);
+        visibleBattle=last;
+        const seen='zipline.duel.'+me;
+        if(localStorage.getItem(seen)!==last.id&&!dialog.open){
+          localStorage.setItem(seen,last.id);
+          if(now-last.at<90000)replay(last,me);
+        }
+      }
+      $('duel-inbox').innerHTML=rows.join('');
+      portraits(box);preview().catch(()=>{});
+    }catch{if(gen===generation)notice.textContent='Рейтинг недоступен. Повторяем подключение…'}
+    finally{refreshing=false}
+  }
+  box.onclick=async e=>{
+    const button=e.target.closest('[data-duel]');
+    if(!button||!me||pending||gen!==generation)return;
+    const {duel,other,id}=button.dataset;
+    if(duel==='watch'){if(visibleBattle)replay(visibleBattle,me);return}
+    pending=true;
+    box.querySelectorAll('button').forEach(b=>b.disabled=true);
+    notice.textContent='Подтверждаем…';
+    try{
+      const request=token();
+      const query=new URLSearchParams({state:secret,duel,other,id:id||token(),request});
+      const res=await fetch(db+'/steamLogin/inbox/'+request[0]+'.json',{method:'PUT',body:JSON.stringify(query.toString()),signal:AbortSignal.timeout(9000)});
+      if(!res.ok)throw Error();
+      for(let i=0;i<20;i++){
+        await wait(1000);
+        if(gen!==generation)return;
+        const answer=await read(db+'/steamLogin/verified/'+key+'/duelAnswer.json');
+        if(answer?.request===request){notice.textContent=responses[answer.status]||'Действие недоступно.';return}
+      }
+      throw Error();
+    }catch{notice.textContent='Не удалось подтвердить действие. Проверь статус вызова.'}
+    finally{pending=false;previous='';if(gen===generation){box.querySelectorAll('button').forEach(b=>b.disabled=false);refresh()}}
+  };
+  interval=setInterval(refresh,me?5000:30000);
+  refresh();
+}
