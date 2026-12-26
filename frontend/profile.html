@@ -26,6 +26,62 @@
       "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
     } }
   </script>
+<style>
+#nickname{display:inline-block;vertical-align:middle}
+#w-medal{display:inline-flex;vertical-align:middle;align-items:center;margin-left:10px}
+#w-medal svg{width:53px;filter:drop-shadow(0 2px 3px #0004)}
+#winter{margin:18px 0;scroll-margin-top:90px;color:#ffefcd;background:#102b28;border:1px solid #977545;border-radius:12px;overflow:hidden}
+#winter>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer;background:linear-gradient(112deg,#183f38,#102724);padding:18px 22px;letter-spacing:.08em;font-weight:700;list-style:none}
+#winter>summary::-webkit-details-marker{display:none}
+#w-progress{font-size:13px;color:#ffda8b;text-align:right}
+#w-progress:after{content:" ＋"}#winter[open] #w-progress:after{content:" −"}
+.w-room{text-align:center;padding:26px clamp(10px,3vw,34px);background:radial-gradient(ellipse at 50% 12%,#285748 0%,transparent 53%),linear-gradient(165deg,#102a24,#091c1c);border-top:1px solid #896f42}
+.w-head{position:relative;padding:14px 0 24px}
+.w-head:before,.w-head:after{content:"✧　✦　✧";color:#eec979;position:absolute;top:48%;opacity:.7;left:3%;transform:rotate(-25deg)}
+.w-head:after{left:auto;right:3%;transform:rotate(25deg)}
+.w-head small,.w-label{color:#f7d695;font-weight:bold;letter-spacing:.15em}
+#player #winter h2{color:#fff3d4;font:italic bold clamp(30px,5vw,58px)/1.12 Georgia,serif;text-transform:none;letter-spacing:-.04em;margin:10px 0}
+#winter p{color:#c4d6c6;font-size:14px;line-height:1.45;margin:8px 0}
+.w-window{position:relative;overflow:hidden;border-block:1px solid #b99559;background:#061814;isolation:isolate;border-radius:7px}
+.w-window:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,#061814,transparent 27%,transparent 73%,#061814)}
+.w-window:before{content:"";position:absolute;width:132px;left:50%;transform:translateX(-50%);top:0;bottom:0;background:#fbc85811;border-inline:2px solid #efcc86;z-index:2;pointer-events:none;box-shadow:0 0 24px #ffc77236 inset}
+#w-reel{display:flex;width:max-content;margin-left:50%;padding:12px 0;will-change:transform}
+#w-reel>span{display:flex;flex-direction:column;align-items:center;justify-content:center;flex:none;width:136px;height:138px;color:var(--tone);font-weight:bold;font-size:13px}
+#w-reel svg{width:115px;filter:drop-shadow(0 7px 7px #0008)}
+#w-drop{min-height:44px;display:grid;place-items:center;margin-top:12px;font-weight:700;font-size:17px}
+#winter button{font:inherit;font-weight:bold;cursor:pointer;color:#fff0d0;border:1px solid #8a9c7d;background:#153831;border-radius:7px;padding:12px 16px}
+.w-tools{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+#winter #w-open{color:#361d11;background:linear-gradient(#ffe5a7,#deb060);border-color:#ffe7a9}
+#winter button:disabled{opacity:.52;cursor:default}
+#winter button:enabled:hover{border-color:#ffe9ac;filter:brightness(1.16)}
+.w-info{max-width:680px;margin:12px auto;font-size:14px}.w-info summary{cursor:pointer;color:#f8d999}
+.w-label{margin:24px 0 14px;text-transform:uppercase}
+#w-book{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:9px}
+#winter .w-card{position:relative;overflow:hidden;display:flex;align-items:center;flex-direction:column;justify-content:center;gap:3px;min-width:0;padding:13px 3px;background:radial-gradient(ellipse at 50% 26%,#26473d,#0c2421);border:1px solid #456159;border-bottom:3px solid var(--tone);font-size:13px}
+.w-card svg{width:84px;max-width:100%}.w-card small{color:var(--tone)}.w-card em{font-size:11px;font-style:normal;color:#c1d1c9}
+.w-card i{position:absolute;top:6px;right:8px;color:#ffe1a0;font-style:normal}
+#winter .w-card[aria-pressed=true]{border-color:#ffdb78;box-shadow:inset 0 0 18px #f4cb654a}
+.w-locked svg{filter:grayscale(1);opacity:.28}
+.w-gold:after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 35%,#fff5b950,transparent 65%);animation:w-foil 4s infinite;pointer-events:none}
+@keyframes w-foil{0%,40%{transform:translateX(-100%)}90%,100%{transform:translateX(100%)}}
+@media(max-width:820px){.w-head:before,.w-head:after{display:none}#winter>summary{font-size:13px;padding:14px}#w-book{grid-template-columns:repeat(auto-fit,minmax(112px,1fr))}}
+@media(prefers-reduced-motion:reduce){.w-gold:after{animation:none}}
+
+.w-machine{position:relative;margin:0 auto;width:min(100%,850px);box-sizing:border-box;padding:0 12px 9px;border-radius:32px 32px 12px 12px;background:linear-gradient(90deg,#502527,#9b4134 9%,#67282b 20%,#742d30 78%,#a54838 91%,#482329);border:3px double #f5cb83;box-shadow:0 10px 24px #0006,inset 0 0 0 4px #34181c,inset 0 0 0 6px #b58b54}
+.w-marquee{font:bold 14px Georgia,serif;letter-spacing:3px;padding:13px 0;color:#ffe1a0;text-shadow:0 0 10px #ffc871}
+.w-window{box-shadow:0 0 0 4px #301616,inset 0 0 18px #000;background:repeating-linear-gradient(90deg,#111b1c 0,#111b1c 135px,#f9dfae1a 136px);background-position:center}
+.w-slot{margin:11px auto 2px;color:#ffdca2;background:#210f12;width:120px;border:1px solid #bf8343;border-radius:30px}
+.w-slot span{display:block;position:relative}
+.w-machine:after{content:"";position:absolute;top:35px;left:50%;transform:translateX(-50%);border:11px solid transparent;border-top:16px solid #ffdc8a;z-index:4;filter:drop-shadow(0 3px 4px #000)}
+.w-spinning .w-marquee{animation:w-pulse .38s infinite alternate}
+@keyframes w-pulse{to{color:#fff8cc;text-shadow:0 0 15px #fff4ae,0 0 20px #ffc96a}}
+#winter button[hidden],#winter[hidden]{display:none}
+#winter .w-card[aria-pressed=true]:before{content:"★";position:absolute;left:7px;top:5px;color:#ffd48a}
+#winter #w-sound{font-size:13px;padding:9px}
+#w-reel .w-prize svg{filter:drop-shadow(0 0 11px var(--tone))}
+#winter summary:focus-visible,#winter button:focus-visible{outline:3px solid #ffdf97;outline-offset:-3px}
+@media(prefers-reduced-motion:reduce){.w-spinning .w-marquee{animation:none}}
+</style>
 </head>
 <body>
   <header class="masthead">
@@ -59,13 +115,34 @@
   <section class="panel identity">
     <img id="avatar" alt="" hidden>
     <div><small id="tagline">DEADLOCK / ПРОФИЛЬ ИГРОКА</small>
-    <h1 id="nickname">Мои матчи</h1>
+    <h1 id="nickname">Мои матчи</h1><span id="w-medal" role="img"></span>
     <div id="account">История игр, любимые герои и процент побед</div></div>
     <div class="actions">
       <button class="btn" id="signin">Войти через Steam</button>
       <button class="btn" id="logout" hidden>Выйти</button>
     </div>
   </section>
+<details id="winter">
+  <summary><span>✦ КЕЙС · SINNER’S SACRIFICE</span><span id="w-progress">Коллекция</span></summary>
+  <div class="w-room">
+    <div class="w-head"><small>ZIPLINE　✦　ЗИМНЯЯ СЕРИЯ　01</small><h2>Sinner’s Sacrifice</h2>
+      <p>Десять сил · Три издания · Одна книга за открытие</p></div>
+    <div class="w-machine"><div class="w-marquee">★　 VII　 ◆　 VII　 ◆　 VII　 ★</div><div class="w-window"><div id="w-reel"></div></div><div class="w-slot"><span>✦</span></div></div>
+    <div id="w-drop" role="status" aria-live="polite"></div>
+    <div class="w-tools">
+      <button id="w-open">Открыть кейс</button>
+      <button id="w-trade">Обменять 3 повтора</button><button id="w-sound" aria-pressed="true">Звук включён</button>
+    </div>
+    <p id="w-count"></p>
+    <details class="w-info"><summary>Шансы и правила</summary>
+      <p>Обычные — 79% · Редкие — 20% · Легендарные — 1%. Внутри каждого уровня все десять книг равновероятны. Гарантий за серию открытий нет.</p>
+      <p>Открытия бесплатны. Обмен даёт ещё одну прокрутку с теми же шансами и списывает три лишние копии, начиная с обычных. Последняя копия всегда остаётся. Нажми на находку в альбоме, чтобы поставить её рядом с ником или снять.</p>
+      <p>Это фанатская коллекция Zipline. Бонусы указаны для коллекции. Они не влияют на матчи и не имеют денежной стоимости.</p>
+    </details>
+    <div class="w-label">✦　Альбом　✦</div><div id="w-book"></div>
+    <p id="w-save"></p><button id="w-import" hidden>Перенести гостевые книги</button>
+  </div>
+</details>
   <div id="notice" role="status"></div>
   <form id="lookup">
     <label for="sid">Открыть публичную статистику</label>
@@ -86,4 +163,207 @@
 </main>
 <dialog class="media-dialog" id="trophy"></dialog>
 <script type="module" src="profile.js"></script>
+<script type="module">
+// Source for the ten stats and three levels: citadel/scripts/misc.vdata.
+// The illustrations and drop rates belong to this fan collection.
+const stats=[
+ ['Сила духа','#a46ae8','✧',[2,3,4],''],
+ ['Скорострельность','#da4145','ϟ',[1.5,2,2.5],'%'],
+ ['Боезапас','#f9b935','▥',[3,5,7],'%'],
+ ['Здоровье','#5daa50','✚',[15,20,30],''],
+ ['Перезарядка','#527ee3','◷',[.5,.75,1],'%'],
+ ['Урон оружия','#e2772f','✹',[3,4,6],'%'],
+ ['Защита от пуль','#399f68','◈',[.5,1,1.5],'%'],
+ ['Защита от духа','#479be3','☾',[.5,1,1.5],'%'],
+ ['Дальность','#ce5fe4','◎',[.5,.75,1],'%'],
+ ['Скорость бега','#24b4ab','➤',[.1,.2,.4],' м/с']
+];
+const levels=['Обычная','Редкая','Легендарная'], tones=['#bfd3c4','#9ad9ff','#ffdb78'];
+const books=levels.flatMap((level,tier)=>stats.map(([name,color,symbol,values,unit])=>({
+  name,color,symbol,level,tier,tone:tones[tier],
+  buff:(name==='Перезарядка'?'−':'+')+values[tier].toLocaleString('ru-RU')+unit
+})));
+let seq=0;
+function art(i){
+  const {color:c,symbol,tier}=books[i],k='book'+(++seq),foil=['#dac195','#d5eeff','#ffdf77'][tier];
+  const leaf=tier===2?'<path d="M22 16 31 25 40 14 49 25 58 16 54 30H26Z" fill="#ffda74" stroke="#674423"/>':'';
+  return `<svg viewBox="0 0 120 108" aria-hidden="true">
+  <defs><linearGradient id="${k}" x2="1" y2=".75"><stop stop-color="#fff5c3"/><stop offset=".18" stop-color="${c}"/><stop offset=".64" stop-color="${c}"/><stop offset="1" stop-color="#21132d"/></linearGradient></defs>
+  <g transform="translate(22 3) rotate(-9 39 51)">
+  <path d="M6 13H77V97H7Q0 97 0 90V18Z" fill="#26151d" stroke="${foil}" stroke-width="2"/>
+  <path d="M5 86H74V94H6Q1 90 5 86" fill="#f3d9a1"/><path d="M7 90H74" stroke="#a78655"/>
+  <path d="M52 88V104L59 99 65 104V88" fill="${c}" stroke="#432933"/>
+  <rect x="1" y="6" width="77" height="81" rx="5" fill="url(#${k})" stroke="${foil}" stroke-width="2"/>
+  <path d="M11 7V86H5Q1 86 1 82V11Q1 7 6 7Z" fill="#160d24" opacity=".48"/>
+  <path d="M2 19H11M2 23H11M2 71H11M2 75H11M17 12H72V81H17Z" stroke="${foil}" fill="none" stroke-width="1.5"/>
+  <path d="M17 25 30 12H17ZM72 25 59 12H72ZM17 68 30 81H17ZM72 68 59 81H72Z" fill="${foil}"/>
+  ${tier?'<path d="M44 15 69 47 44 78 19 47Z" fill="none" stroke="'+foil+'" stroke-width="2"/>':''}
+  <circle cx="44" cy="47" r="20" fill="#1b1524" stroke="${foil}" stroke-width="2"/>
+  <circle cx="44" cy="47" r="16.5" stroke="${c}" fill="none"/>
+  <text x="44" y="55" font-size="24" font-family="serif" text-anchor="middle" fill="${foil}">${symbol}</text>
+  <text x="44" y="78" text-anchor="middle" font-family="serif" font-weight="bold" font-size="11" fill="#fff3cf">${['I','II','III'][tier]}</text>
+  <g transform="translate(12 0) scale(.8)">${leaf}</g></g></svg>`;
+}
+function random(n){
+  const buf=new Uint32Array(1);
+  do crypto.getRandomValues(buf);while(buf[0]>=Math.floor(4294967296/n)*n);
+  return buf[0]%n;
+}
+function prize(counts,trade,rng=random){
+  const next=counts.slice();
+  if(trade){
+    let left=3;
+    for(let i=0;i<next.length&&left;i++){
+      const used=Math.min(left,Math.max(0,next[i]-1));next[i]-=used;left-=used;
+    }
+    if(left)return null;
+  }
+  const roll=rng(100),id=(roll<79?0:roll<99?10:20)+rng(10);
+  next[id]++;
+  return {id,next};
+}
+function extras(counts){return counts.reduce((a,v)=>a+Math.max(0,v-1),0)}
+const el=id=>document.getElementById(id);
+const panel=el('winter'),reel=el('w-reel'),book=el('w-book'),drop=el('w-drop');
+const openButton=el('w-open'),tradeButton=el('w-trade'),sound=el('w-sound'),medal=el('w-medal');
+let owner='',state,busy=false,activeSpin=0,frame=0,audio,silent=false,storageOK=true;
+const storeKey=user=>'zipline:tomes:1:'+user;
+function read(user){
+  let raw;
+  try{raw=JSON.parse(localStorage.getItem(storeKey(user)))}catch{storageOK=false}
+  const counts=books.map((_,i)=>Number.isSafeInteger(raw?.counts?.[i])&&raw.counts[i]>0?raw.counts[i]:0);
+  return {counts,pin:Number.isInteger(raw?.pin)&&counts[raw.pin]?raw.pin:-1};
+}
+function save(){
+  try{localStorage.setItem(storeKey(owner),JSON.stringify(state));storageOK=true}
+  catch{storageOK=false}
+}
+function display(){
+  const n=state.counts.filter(Boolean).length,d=extras(state.counts);
+  el('w-progress').textContent=n+' / '+books.length;
+  el('w-count').textContent='Книг в альбоме: '+n+' из 30　·　Лишних копий: '+d;
+  openButton.disabled=busy;tradeButton.disabled=busy||d<3;
+  book.innerHTML=books.map((b,i)=>{
+    const count=state.counts[i],own=count>0;
+    return `<button type="button" class="w-card ${!own?'w-locked':b.tier===2?'w-gold':''}" style="--tone:${b.tone}" data-tome="${i}" aria-pressed="${state.pin===i}" ${own&&!busy?'':'disabled'} title="${own?(state.pin===i?'Снять с профиля':'Закрепить у ника'):'Пока не выпала'}">
+      ${art(i)}<b>${b.name}</b><small>${b.buff}</small><em>${b.level}</em><i>${count>1?'×'+count:own?'✓':''}</i></button>`;
+  }).join('');
+  const chosen=books[state.pin];
+  medal.innerHTML=chosen?art(state.pin):'';
+  medal.title=chosen?chosen.name+' '+chosen.buff:'';
+  medal.setAttribute('aria-label',medal.title);
+  el('w-save').textContent=storageOK?(owner==='guest'?'Гостевой альбом в этом браузере. Войди через Steam, чтобы перенести книги в свой профиль.':'Альбом и значок профиля хранятся на этом устройстве в этом браузере.'):'Хранилище недоступно. Коллекция останется только до закрытия страницы.';
+  el('w-import').hidden=owner==='guest'||busy||!read('guest').counts.some(Boolean);
+}
+function ribbon(ids){
+  reel.innerHTML=ids.map(i=>`<span style="--tone:${books[i].tone}">${art(i)}${books[i].name}</span>`).join('');
+}
+function slide(x){reel.style.transform='translate3d('+(-68-136*x)+'px,0,0)'}
+function sync(){
+  const steam=el('account').textContent.match(/SteamID (765\d{14})/);
+  const own=steam&&!el('logout').hidden&&el('tagline').textContent.includes('МОЙ ПРОФИЛЬ');
+  panel.hidden=!!steam&&!own;
+  if(panel.hidden){medal.replaceChildren();return}
+  const user=own?steam[1]:'guest';
+  if(owner===user)return;
+  owner=user;activeSpin++;cancelAnimationFrame(frame);busy=false;
+  panel.classList.remove('w-spinning');
+  state=read(owner);display();
+  ribbon([3,5,11,0,8,6,14]);slide(3);
+  drop.textContent='Испытай удачу · открытие бесплатно';
+}
+function unlock(){
+  if(silent)return;
+  try{
+    audio??=new AudioContext();
+    if(audio.state==='suspended')audio.resume().catch(()=>{});
+  }catch{}
+}
+function chime(freq,duration,volume,type='sine'){
+  if(!audio||silent||audio.state!=='running')return;
+  const src=audio.createOscillator(),gain=audio.createGain(),t=audio.currentTime;
+  src.type=type;src.frequency.setValueAtTime(freq,t);
+  src.frequency.exponentialRampToValueAtTime(freq*(duration < .1 ? .45 : .986),t+duration);
+  gain.gain.setValueAtTime(.0001,t);gain.gain.exponentialRampToValueAtTime(volume,t+.004);
+  gain.gain.exponentialRampToValueAtTime(.0001,t+duration);
+  src.connect(gain);gain.connect(audio.destination);src.start(t);src.stop(t+duration+.01);
+}
+function soundLabel(){
+  sound.textContent=silent?'Звук выключен':'Звук включён';
+  sound.setAttribute('aria-pressed',String(!silent));
+}
+try{silent=localStorage.getItem('zl-tome-mute')==='1'}catch{}
+soundLabel();
+sound.onclick=()=>{
+  silent=!silent;soundLabel();
+  try{localStorage.setItem('zl-tome-mute',silent?'1':'0')}catch{}
+  unlock();chime(840,.14,.05);
+};
+function spin(trade){
+  if(busy||panel.hidden)return;
+  if(storageOK)state=read(owner);
+  const win=prize(state.counts,trade);
+  if(!win){display();return}
+  const {id,next}=win,b=books[id],token=++activeSpin;
+  const isNew=!state.counts[id];
+  busy=true;unlock();chime(195,.11,.08,'triangle');
+  state.counts=next;save();
+  openButton.disabled=tradeButton.disabled=true;
+  el('w-import').hidden=true;
+  book.querySelectorAll('button').forEach(button=>button.disabled=true);
+  const ids=Array.from({length:39},()=>prize(Array(30).fill(0),false).id);
+  ids[33]=id;ribbon(ids);slide(3);
+  drop.textContent='Барабан вращается…';drop.style.color='';
+  panel.classList.add('w-spinning');
+  const start=performance.now(),duration=matchMedia('(prefers-reduced-motion: reduce)').matches?0:3650;
+  let previous=3;
+  function step(now){
+    if(token!==activeSpin)return;
+    const t=duration?Math.min(1,Math.max(0,(now-start)/duration)):1;
+    const x=3+30*(1-Math.pow(1-t,4)*(1+4*t));
+    slide(x);
+    if(Math.round(x)!==previous&&t<1){
+      previous=Math.round(x);chime(1050+(previous%3)*90,.032,.045,'triangle');
+    }
+    if(t<1){frame=requestAnimationFrame(step);return}
+    reel.children[33].classList.add('w-prize');
+    busy=false;panel.classList.remove('w-spinning');
+    drop.style.color=b.tone;
+    drop.textContent=(isNew?'Новая книга':'Повтор')+' · '+b.name+' '+b.buff+' · '+b.level;
+    const f=[580,780,1050][b.tier];
+    chime(f,.58,.075);chime(f*2.71,.32,.022);chime(f*1.006,.72,.034);
+    if(b.tier===2)chime(f*3.86,1.2,.018);
+    display();
+  }
+  frame=requestAnimationFrame(step);
+}
+openButton.onclick=()=>spin(false);
+tradeButton.onclick=()=>spin(true);
+book.onclick=e=>{
+  const button=e.target.closest('button[data-tome]');
+  if(busy||!button)return;
+  const id=Number(button.dataset.tome);
+  if(!state.counts[id])return;
+  state.pin=state.pin===id?-1:id;
+  save();display();book.children[id]?.focus({preventScroll:true});
+  drop.style.color='';drop.textContent=state.pin<0?'Значок снят':'У ника · '+books[id].name;
+};
+el('w-import').onclick=()=>{
+  if(owner==='guest'||busy)return;
+  const guest=read('guest');
+  state.counts=state.counts.map((v,i)=>v+guest.counts[i]);
+  if(state.pin===-1)state.pin=guest.pin;
+  save();
+  if(storageOK)localStorage.removeItem(storeKey('guest'));
+  display();drop.textContent=storageOK?'Гостевые книги в альбоме':'Не удалось сохранить альбом';
+};
+const watcher=new MutationObserver(sync);
+for(const id of ['account','tagline','logout'])watcher.observe(el(id),{childList:true,subtree:true,attributes:true,attributeFilter:['hidden']});
+window.addEventListener('storage',e=>{
+  if(!busy&&e.key===storeKey(owner)){state=read(owner);display()}
+});
+function jump(){if(location.hash==='#winter'){panel.open=true;panel.scrollIntoView({block:'start'});}}
+window.addEventListener('hashchange',jump);
+sync();jump();
+</script>
 </body></html>
