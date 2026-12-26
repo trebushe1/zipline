@@ -35,22 +35,23 @@ function structures(root,game){
     [10,44,84,'Святилище','✦'],[11,56,84,'Святилище','✦']
   ];
   const layer=document.createElement('div'),legend=document.createElement('div');
-  layer.style.cssText='position:absolute;inset:0;pointer-events:none';
+  layer.style.cssText='position:absolute;inset:0;pointer-events:none;z-index:1';
   legend.style.cssText='padding:8px 0;color:#bad0c6;font-size:12px;line-height:1.6;text-align:center';
   root.prepend(layer);root.after(legend);
-  let stream,closed=false,retry,attempt=0;
+  let closed=false,retry,attempt=0;const confirmed=new Set();
   const nodes=new Map(),broken=new Set(),pending=[];
   const sides=['Hidden King','Archmother'],colors=['#ffbd52','#7be0ff'];
   function summary(){
     legend.textContent='♜ Guardian　◆ Walker　✦ Святилище　× Разрушено'+
-      (nodes.size<16?' · '+(attempt>1?'Нет полной сводки построек':'Загружаем постройки…'):'');
+      (confirmed.size<16?' · '+(attempt>1?'Подтверждено '+confirmed.size+' из 16':'Загружаем постройки…'):'');
   }
   summary();
   function mark(side,bit,alive){
     const slot=slots.find(s=>s[0]===bit);
     if(!slot||![0,1].includes(side))return;
     const id=side+':'+bit;
-    if(!alive)broken.add(id);
+    if(alive!==null&&!confirmed.has(id)){confirmed.add(id);summary();}
+    if(alive===false)broken.add(id);
     if(broken.has(id))alive=false;
     let node=nodes.get(id);
     if(!node){
@@ -60,13 +61,13 @@ function structures(root,game){
       node.setAttribute('role','img');
       layer.append(node);nodes.set(id,node);summary();
     }
-    const label=sides[side]+' · '+slot[3]+' · '+(slot[1]===50?'центр':(side?100-slot[1]:slot[1])<50?'слева':'справа')+' · '+(alive?'стоит':'разрушено');
+    const label=sides[side]+' · '+slot[3]+' · '+(slot[1]===50?'центр':(side?100-slot[1]:slot[1])<50?'слева':'справа')+' · '+(alive===null?'загрузка':alive?'стоит':'разрушено');
     if(node.title===label)return;
     node.title=label;node.setAttribute('aria-label',label);
     node.style.color=alive?colors[side]:'#b2b9bc';
     node.style.borderStyle=alive?'solid':'dashed';
-    node.style.opacity=alive?'1':'.78';
-    node.textContent=alive?slot[4]:'×';
+    node.style.opacity=alive===null?'.6':alive?'1':'.85';
+    node.textContent=alive===false?'×':slot[4];
   }
   function apply(side,bits){
     if(!Number.isInteger(bits)||bits<0)return;
@@ -83,42 +84,89 @@ function structures(root,game){
     }catch{}
     if(!closed){summary();retry=setTimeout(snapshot,60000);}
   }
+  // Draw the map key immediately. Only telemetry can confirm or cross out a site.
+  for(let side=0;side<2;side++)for(const [bit] of slots)mark(side,bit,null);
+  const fields={entity_index:'entity_index',team:'m_iTeamNum',hp:'m_iHealth',cx:'CBodyComponent__m_cellX',cy:'CBodyComponent__m_cellY',vx:'CBodyComponent__m_vecX',vy:'CBodyComponent__m_vecY'};
+  const select=Object.entries(fields).map(([k,v])=>'"'+v+'" AS '+k).join(',');
+  const sources=['CNPC_TrooperBoss','CNPC_Boss_Tier2','CCitadel_Destroyable_Building'];
+  const parts=sources.map((name,i)=>'SELECT tick,'+i+' AS category,'+select+' FROM '+name);
   const maskQuery='SELECT tick, objective_mask_team0 AS amber, objective_mask_team1 AS sapphire FROM ObjectiveMaskEvent';
   const teamQuery='SELECT tick, "m_iTeamNum" AS team, "m_nBossesAlive" AS bits FROM CCitadelTeam';
-  let fallback,received=false;
-  function connect(sql){
-    if(closed)return;
-    stream?.close();
-    const src=stream=new EventSource(api+'/demo/live/query?'+new URLSearchParams({match_id:game,query:sql}));
-    function alternate(){
-      if(src!==stream||closed)return;
-      clearTimeout(fallback);
-      if(sql===maskQuery&&!received)connect(teamQuery);
-      else src.close();
+  const locations=new Map(),connections=new Set(),timers=new Set();
+  let playhead=-1;
+  function receive(r){
+    if(Number.isInteger(r.amber))apply(0,r.amber);
+    if(Number.isInteger(r.sapphire))apply(1,r.sapphire);
+    if(![2,3].includes(r.team))return;
+    const side=r.team-2;
+    if(r.bits>255)apply(side,r.bits);
+    if(!Number.isFinite(r.hp)||![0,1,2].includes(r.category))return;
+    const key=r.category+':'+r.entity_index;
+    let bit=locations.get(key);
+    if(bit==null){
+      if(r.category<2&&[1,4,6].includes(r.lane)){
+        bit=({1:1,4:3,6:4})[r.lane]+4*r.category;
+        locations.set(key,bit);mark(side,bit,r.hp>0);return;
+      }
+      if(![r.cx,r.cy].every(Number.isFinite))return;
+      if(!Number.isFinite(r.vx))r.vx=256;
+      if(!Number.isFinite(r.vy))r.vy=256;
+      const x=parseFloat(pct((r.cx-64)*512+r.vx)),y=parseFloat(pct(-((r.cy-64)*512+r.vy)));
+      const localX=side?100-x:x,localY=side?100-y:y;
+      if(r.category===2&&(localY<68||Math.abs(localX-50)>22))return;
+      bit=r.category===2?(localX<50?10:11):(localX<39?1:localX>61?4:3)+4*r.category;
+      locations.set(key,bit);
+      const n=nodes.get(side+':'+bit);
+      n.style.left=x+'%';n.style.top=y+'%';
     }
-    function accept(t,side,bits){
-      if(!Number.isInteger(bits)||bits<0||side<0||side>1)return;
-      received=true;clearTimeout(fallback);
-      if(!nodes.has(side+':1')||!Number.isFinite(t))apply(side,bits);
-      else if(pending.length<512)pending.push([t,side,bits]);
+    mark(side,bit,r.hp>0);
+  }
+  function connect(sql,split=false){
+    if(closed)return;
+    const src=new EventSource(api+'/demo/live/query?'+new URLSearchParams({match_id:game,query:sql}));
+    connections.add(src);
+    function finish(restart){
+      if(!connections.delete(src))return;
+      src.close();
+      if(restart&&!closed){
+        const id=setTimeout(()=>{timers.delete(id);connect(sql,split);},30000);
+        timers.add(id);
+      }
     }
     src.onmessage=e=>{
-      if(closed||stream!==src)return;
+      if(closed||!connections.has(src))return;
       const r=JSON.parse(e.data);
-      if(r.error){alternate();return;}
-      if(sql===maskQuery){
-        accept(r.tick,0,r.amber);accept(r.tick,1,r.sapphire);
-      }else if(r.bits>255&&[2,3].includes(r.team))accept(r.tick,r.team-2,r.bits);
+      if(r.error){
+        const invalid=r.status===400||/invalid query|schema error/i.test(String(r.error));
+        finish(!invalid);
+        if(invalid&&split)parts.forEach(q=>connect(q));
+        if(invalid&&parts.includes(sql)){
+          const i=parts.indexOf(sql);
+          connect('SELECT tick,'+i+' AS category,entity_index,"m_iTeamNum" AS team,"m_iHealth" AS hp,'+
+            (i<2?'"m_iLane" AS lane':'"CBodyComponent__m_cellX" AS cx,"CBodyComponent__m_cellY" AS cy')+' FROM '+sources[i]);
+        }
+        if(invalid&&sql===maskQuery)connect(teamQuery);
+        return;
+      }
+      if(playhead<0||!Number.isFinite(r.tick)||r.tick<=playhead)receive(r);
+      else if(pending.length<4096)pending.push(r);
     };
-    src.onerror=alternate;
-    src.addEventListener('end',alternate);
-    if(sql===maskQuery)fallback=setTimeout(alternate,18000);
+    src.onerror=()=>finish(true);
+    src.addEventListener('end',()=>finish(false));
   }
-  snapshot();connect(maskQuery);
+  snapshot();connect(parts.join(' UNION ALL '),true);connect(maskQuery);
   return {
-    advance(t){while(pending.length&&pending[0][0]<=t){const [,side,bits]=pending.shift();apply(side,bits);}},
-    destroyed(r){mark(r.team>=2?r.team-2:r.team,r.mask,false);},
-    close(){closed=true;clearTimeout(fallback);clearTimeout(retry);stream?.close();layer.remove();legend.remove();}
+    advance(t){
+      playhead=t;
+      for(let i=0;i<pending.length;){
+        if(pending[i].tick<=t)receive(pending.splice(i,1)[0]);else i++;
+      }
+    },
+    destroyed(r){
+      const bit=locations.get('0:'+ref(r.victim))??locations.get('1:'+ref(r.victim))??locations.get('2:'+ref(r.victim))??r.mask;
+      mark(r.team>=2?r.team-2:r.team,bit,false);
+    },
+    close(){closed=true;clearTimeout(retry);for(const id of timers)clearTimeout(id);for(const c of connections)c.close();connections.clear();layer.remove();legend.remove();}
   };
 }
 
