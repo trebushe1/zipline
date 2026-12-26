@@ -3,6 +3,7 @@ import asyncio
 import hashlib
 import logging
 import re
+import secrets
 import time
 from datetime import datetime, timezone
 from urllib.parse import parse_qsl
@@ -107,6 +108,28 @@ async def publish_collection(site, client, query):
     })
 
 
+async def claim_starter(site, client, query):
+    """One immutable roll per Steam account, including concurrent claims."""
+    if not re.fullmatch(r"state=[0-9a-f]{64}&starter=[0-9a-f]{32}", query):
+        return
+    fields = dict(parse_qsl(query, max_num_fields=2))
+    state = hashlib.sha256(fields["state"].encode()).hexdigest()
+    session = await site.get(client, "steamLogin/verified/" + state)
+    if not session or session.get("expires", 0) <= time.time()*1000:
+        return
+    account = int(session["steam"]) - 76561197960265728
+    if not 0 < account < 2**32:
+        return
+    chance = secrets.randbelow(100)
+    item = (0 if chance < 79 else 10 if chance < 99 else 20) + secrets.randbelow(10)
+    path = f"/live/starterCases/{account}.json"
+    response = await client.put(config.FIREBASE_DB_URL + path,
+        headers={"Authorization": f"Bearer {await site._token()}", "if-match": "null_etag"},
+        json={"book": item, "claim": fields["starter"], "at": int(time.time()*1000)}, timeout=10)
+    if response.status_code != 412:
+        response.raise_for_status()
+
+
 async def run(site):
     async with httpx.AsyncClient() as client:
         try:
@@ -123,7 +146,7 @@ async def run(site):
             try:
                 now = int(time.time()*1000)
                 if now >= health:
-                    await site.put(client, "steamLogin/verified/status", {"expires": now+180000})
+                    await site.put(client, "steamLogin/verified/status", {"expires": now+180000, "starter": True})
                     health = now + 60000
                 if now >= sweep:
                     verified = await site.get(client, "steamLogin/verified") or {}
@@ -140,6 +163,9 @@ async def run(site):
                     if not query:
                         continue
                     try:
+                        if "&starter=" in query:
+                            await claim_starter(site, client, query)
+                            continue
                         if "&chat=" in query:
                             await chat.receive(site, client, query)
                             continue
