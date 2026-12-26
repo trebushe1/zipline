@@ -123,7 +123,12 @@ async def friends(site, client, query):
                 updates[f"verified/{token}/friends/{b}"] = after
             elif steam == str(other + STEAM_BASE):
                 updates[f"verified/{token}/friends/{a}"] = inverse[after]
-    response = await client.patch(config.FIREBASE_DB_URL + "/steamLogin.json",
+    updates = {"steamLogin/" + path: value for path, value in updates.items()}
+    if not error and m[2] in ("accept", "remove"):
+        visible = True if after == "friend" else None
+        updates[f"live/friends/{a}/{b}"] = visible
+        updates[f"live/friends/{b}/{a}"] = visible
+    response = await client.patch(config.FIREBASE_DB_URL + "/.json",
         headers={"Authorization": f"Bearer {await site._token()}"}, json=updates, timeout=10)
     response.raise_for_status()
 
