@@ -52,14 +52,14 @@ def stash(s, item):
 
 
 def salvage(s, serial):
-    gear=dict(s.get('gear',{}))
+    if any(i['id']==serial for i in s.get('gear',{}).values()):
+        return False
     bag=s.get('bag',[])
-    matches=[i for i in [*bag,*gear.values()] if i['id']==serial]
+    matches=[i for i in bag if i['id']==serial]
     if len(matches)!=1:
         return False
     item=matches[0]
     s['bag']=[i for i in bag if i['id']!=serial]
-    s['gear']={k:i for k,i in gear.items() if i['id']!=serial}
     cases,s['souls']=divmod(s['souls']+SALVAGE[item['rarity']],PRICE)
     s['cases']+=cases
     s['salvaged']=serial
