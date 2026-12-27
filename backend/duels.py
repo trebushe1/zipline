@@ -14,6 +14,13 @@ from .reward_stack import stacks
 TTL = 300_000
 BASE = 76561197960265728
 STEP = 25
+ROSTER = tuple(h['id'] for h in json.loads(
+    (config.ROOT / 'data/heroes/index.json').read_text('utf8'))['heroes'] if h.get('icon'))
+
+
+def fighter(uid, record):
+    return record.get('hero') or ROSTER[uid % len(ROSTER)]
+
 # Execute the exact same balance module as the profile. No player data in source.
 ENGINE = (Path(__file__).resolve().parents[1] / 'frontend/power.js').read_text('utf8') + """
 import {readFileSync} from 'node:fs';
@@ -74,6 +81,11 @@ def strikes(winner):
 
 
 async def transition(arena, actor, other, action, nonce, now, fight):
+    if action == 'select':
+        if not 0 < actor < 2**32 or other not in ROSTER:
+            return 'invalid'
+        arena.setdefault(f'u{actor}', {})['hero'] = other
+        return 'selected'
     if not (0 < actor < 2**32 and 0 < other < 2**32) or actor == other:
         return 'invalid'
     a, b = f'u{actor}', f'u{other}'
@@ -112,7 +124,7 @@ async def transition(arena, actor, other, action, nonce, now, fight):
             return 'limit'
         battle = await fight(src, dst)
         winner = 0 if secrets.randbelow(10000) < battle['odds'] else 1
-        battle.update(id=nonce, players=[src,dst], winner=winner, at=now,
+        battle.update(arena=secrets.randbelow(3), heroes=[fighter(src, sender), fighter(dst, recipient)], id=nonce, players=[src,dst], winner=winner, at=now,
                       hits=strikes(winner), before=[], after=[])
         for i, player in enumerate((sender, recipient)):
             prev = player.get('mmr', 0)
@@ -134,7 +146,7 @@ async def transition(arena, actor, other, action, nonce, now, fight):
 
 
 async def receive(site, client, query, catalog):
-    match = re.fullmatch(r'state=([a-f0-9]{64})&duel=(send|accept|decline|cancel)&other=([1-9][0-9]{0,9})&id=([a-f0-9]{32})&request=([a-f0-9]{32})', query)
+    match = re.fullmatch(r'state=([a-f0-9]{64})&duel=(select|send|accept|decline|cancel)&other=([1-9][0-9]{0,9})&id=([a-f0-9]{32})&request=([a-f0-9]{32})', query)
     if not match:
         return
     secret, action, other, nonce, request = match.groups()
@@ -163,7 +175,7 @@ async def receive(site, client, query, catalog):
         arena = res.json() or {}
         now = int(time.time()*1000)
         status = await transition(arena, actor, int(other), action, nonce, now, fight)
-        if status not in ('sent','fought','cancelled','declined'):
+        if status not in ('sent','fought','cancelled','declined','selected'):
             break
         # Both ratings and consumption of the invitation are a single conditional commit.
         saved = await client.put(url, headers={**headers, 'if-match':res.headers['etag']},

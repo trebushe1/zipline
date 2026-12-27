@@ -7,6 +7,7 @@ on:
     branches: [main]
     paths:
       - backend/steam_login.py
+      - backend/duels.py
       - .github/workflows/live.yml
   workflow_dispatch:
     inputs:

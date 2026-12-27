@@ -91,3 +91,20 @@ class Duels(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(writes),2)
         self.assertEqual(writes[-1]['u1']['out'],writes[-1]['u2']['in']['u1'])
         self.assertEqual(writes[-1]['u1']['mmr'],1000)
+
+    async def test_cosmetic_choice_and_frozen_replay(self):
+        arena={}
+        async def run(uid,target,action):
+            async def fight(a,b):
+                return {"odds":5000}
+            return await duels.transition(arena,uid,target,action,'abc',1234567,fight)
+        for hero in duels.ROSTER:
+            self.assertEqual(await run(6,hero,'select'),'selected')
+        self.assertEqual(await run(6,999999,'select'),'invalid')
+        await run(6,6,'select')
+        await run(9,20,'select')
+        await run(6,9,'send')
+        await run(9,6,'accept')
+        await run(6,1,'select')
+        self.assertEqual(arena['u6']['last']['heroes'],[6,20])
+        self.assertEqual(arena['u9']['last']['odds'],5000)

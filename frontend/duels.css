@@ -11,15 +11,34 @@
 #duel-arena{box-sizing:border-box;width:min(620px,96vw);border:1px solid #aa8950;border-radius:17px;background:#102121;color:#f8eed8;padding:clamp(12px,3vw,26px);font:inherit}
 #duel-arena::backdrop{background:#071012cc;backdrop-filter:blur(4px)}
 #duel-arena .btn{color:#fff3dc;border:1px solid #877755;background:#223131}
-.duel-stage{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:22px}
-.fighter{display:grid;align-content:start;text-align:center;padding:16px 8px;gap:10px;border-radius:12px;border:1px solid #ffffff20;background:linear-gradient(#214a53,#142b2e);overflow-wrap:anywhere}
-.fighter:nth-child(2){background:linear-gradient(#67392b,#2c2320)}
-.fighter a{color:inherit;font-weight:bold}
-.fighter img{width:64px;display:block;margin:0 auto 10px;border:3px solid #fff3;border-radius:50%}
-.fighter strong{color:#ffdc95;font-size:19px}
-.fighter small{font-size:12px;line-height:1.45}
-.fighter.champion{border-color:#ffda8b;box-shadow:0 0 22px #ffc25733}
-.duel-hp{background:#090f10;height:10px;overflow:hidden;border-radius:6px}
-.duel-hp i{display:block;width:100%;height:100%;background:#79dbc6;transition:width .25s}
-.fighter:nth-child(2) i{background:#ff9a67}
-.duel-log{text-align:center;font-size:22px;font-weight:bold;padding:20px}
+.duel-kit{width:min(310px,100%);margin-inline:auto}
+#fighter-choice{width:100%;display:flex;align-items:center;text-align:left;background:transparent;color:inherit;border:0;padding:0 0 12px;gap:12px;font:inherit;cursor:pointer}
+#fighter-choice[hidden]{display:none}
+#fighter-choice:disabled{cursor:default;opacity:1}
+#fighter-choice img{width:54px;height:54px;object-fit:cover;object-position:top;background:#243634;border:2px solid #c69e5d;border-radius:7px}
+#fighter-choice b{display:block}
+#fighter-choice em{margin-left:auto;font:inherit;font-size:12px}
+#hero-picker{width:min(730px,95vw);max-height:85dvh;box-sizing:border-box;background:#102121;color:#ffefcf;border:1px solid #aa8950;border-radius:12px;padding:18px}
+#hero-picker::backdrop{background:#050c12bb}
+#hero-picker .duel-row{display:flex;justify-content:space-between;align-items:center}
+#hero-picker .btn{color:#ffefcf;background:#1f3633;border:1px solid #ae996c}
+#hero-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(78px,1fr));gap:7px}
+#hero-grid button{background:#223c39;color:#fff4db;cursor:pointer;min-width:0;padding:4px 2px 6px;font:bold 12px/1.2 monospace;border-radius:6px;border:2px solid transparent}
+#hero-grid button:hover,#hero-grid button[aria-pressed=true]{border-color:#ffcf77;background:#5e4930}
+#hero-grid img{display:block;width:100%;height:72px;object-fit:contain}
+#duel-arena{width:min(800px,97vw);padding:clamp(9px,2vw,18px)}
+.arena-hud,.duel-stage{display:flex;position:relative;justify-content:space-between;margin:10px 0}
+.arena-hud{gap:10px}
+.fighter{display:grid;min-width:0;gap:2px;overflow-wrap:anywhere}
+.fighter:last-child{text-align:right}
+.fighter a{color:#7fe9d3;text-decoration:none;font-weight:bold}
+.fighter:last-child a{color:#ffc18c}
+.fighter strong,.champion small{color:#ffda8b}
+.fighter.champion a:before{content:'★ ';color:#ffda8b}
+.duel-stage{background:#131425;overflow:hidden;border-radius:7px;isolation:isolate}
+.duel-stage canvas{display:block;width:100%;image-rendering:pixelated;aspect-ratio:384/204}
+.hp-tag{position:absolute;transform:translate(-50%,-100%);width:19%;background:#090d18df;text-align:center;padding:3px;border-radius:3px;font:bold clamp(10px,1.8vw,14px) monospace}
+.hp-tag div{height:6px;background:#401e24;margin-top:2px}
+.hp-tag i{display:block;height:100%;background:#7fe9d3;transition:width .14s}
+.hp-tag:last-child i{background:#ff985b}
+.duel-log{font-weight:bold;font-size:clamp(14px,2.4vw,20px)}

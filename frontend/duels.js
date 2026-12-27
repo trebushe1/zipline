@@ -1,3 +1,4 @@
+import {roster,places,imagePath,sprite,perform} from './arena.js?v=1';
 import {matchup,stack,describe} from './power.js?v=3';
 
 const $=id=>document.getElementById(id);
@@ -7,7 +8,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const fmt=n=>Number(n.toFixed(2)).toLocaleString('ru');
 const names=new Map();
 const responses={
-  sent:'Вызов отправлен. У соперника пять минут на ответ.',declined:'Вызов отклонён.',
+  selected:'Герой выбран.',sent:'Вызов отправлен. У соперника пять минут на ответ.',declined:'Вызов отклонён.',
   cancelled:'Вызов отменён.',expired:'Этот вызов уже закрыт.',pending:'У тебя уже есть исходящий вызов.',
   limit:'Эта пара уже сыграла три боя за последние 24 часа.',busy:'Дождись завершения предыдущего боя.',
   incoming:'Соперник уже вызвал тебя. Проверь входящие.',wait:'Между вызовами должно пройти 15 секунд.',
@@ -36,7 +37,7 @@ async function portraits(box){
     const who=names.get(a.dataset.fighter);
     if(!who||!a.isConnected)continue;
     a.textContent=who.personaname||a.textContent;
-    if(/^https:\/\/avatars\.steamstatic\.com\//.test(who.avatarmedium)){
+    if(box!==dialog&&/^https:\/\/avatars\.steamstatic\.com\//.test(who.avatarmedium)){
       const img=document.createElement('img');img.src=who.avatarmedium;img.alt='';a.prepend(img);
     }
   }
@@ -45,62 +46,43 @@ async function portraits(box){
 let generation=0,animation=0,interval,visibleBattle;
 const box=$('duels'),dialog=$('duel-arena');
 dialog.onclose=()=>{animation++};
-function replay(battle,me){
+async function replay(battle,me){
   const seq=++animation;
-  const hp=[100,100];
-  dialog.innerHTML=`<div class="duel-row"><strong>ZIPLINE / ДУЭЛЬ</strong><button class="btn" data-close>Закрыть</button></div>
-    <div class="duel-stage">${battle.players.map((id,i)=>{
-      const s=battle.stats[i],odds=(i?10000-battle.odds:battle.odds)/100;
-      return `<section class="fighter">${player(id)}<strong>${fmt(odds)}%</strong>
-        <div class="duel-hp"><i></i></div><b>100 HP</b>
-        <small>${fmt(s.total)} силы</small><small>Связки +${fmt(s.bonus)} · Контрпредметы −${fmt(s.penalty)}</small></section>`
-    }).join('')}</div>
-    <div class="duel-log" role="status">Бой начинается</div>
-    <button class="btn" data-skip>К результату</button>`;
+  const all=await roster;
+  if(seq!==animation)return;
+  const heroes=battle.players.map((uid,i)=>all.find(h=>h.id===battle.heroes?.[i])||all[uid%all.length]);
+  dialog.innerHTML=`<div class="duel-row"><strong>ZIPLINE / ${places[battle.arena??0]}</strong><button class="btn" data-close>Закрыть</button></div>
+    <div class="arena-hud">${battle.players.map((id,i)=>`<section class="fighter">${player(id)}<small>${heroes[i]?.name||'Герой'}</small></section>`).join('')}</div>
+    <div class="duel-stage"><canvas width="384" height="204" aria-label="Бой героев"></canvas>
+      ${heroes.map(()=>'<div class="hp-tag"><b>100 HP</b><div><i></i></div></div>').join('')}
+    </div>
+    <div class="duel-row"><div class="duel-log" role="status">Бой начинается</div>
+      <button class="btn" data-skip>К результату</button></div>`;
   const fighters=dialog.querySelectorAll('.fighter');
-  const log=dialog.querySelector('.duel-log');
-  const skip=dialog.querySelector('[data-skip]');
+  const log=dialog.querySelector('.duel-log'),skip=dialog.querySelector('[data-skip]');
   dialog.querySelector('[data-close]').onclick=()=>dialog.close();
   dialog.showModal();
   portraits(dialog);
-  function draw(){
-    fighters.forEach((f,i)=>{
-      f.querySelector('i').style.width=hp[i]+'%';
-      f.querySelector('b').textContent=hp[i]+' HP';
+  const actors=await Promise.all(heroes.map(sprite));
+  if(seq!==animation||!dialog.open)return;
+  skip.onclick=perform(dialog.querySelector('canvas'),battle,actors,dialog.querySelectorAll('.hp-tag'),
+    (i,damage)=>{log.textContent='Удар '+i+' · −'+damage+' HP'},()=>{
+      for(const i of [0,1]){
+        const delta=battle.after[i]-battle.before[i],result=document.createElement('strong');
+        result.textContent=battle.after[i]+' MMR ('+(delta>0?'+':'')+delta+')';
+        fighters[i].append(result);
+      }
+      fighters[battle.winner].classList.add('champion');
+      log.textContent=battle.players[battle.winner]===me?'Победа':'Поражение';
+      skip.hidden=true;
     });
-  }
-  function finish(){
-    if(seq!==animation)return;
-    animation++;
-    for(const i of [0,1]){
-      const delta=battle.after[i]-battle.before[i];
-      const result=document.createElement('strong');
-      result.textContent=battle.after[i]+' MMR ('+(delta>0?'+':'')+delta+')';
-      fighters[i].append(result);
-    }
-    hp[0]=hp[1]=100;
-    for(const [target,damage] of battle.hits)hp[target]-=damage;
-    draw();
-    fighters[battle.winner].classList.add('champion');
-    log.textContent=battle.players[battle.winner]===me?'Победа':'Поражение';
-    skip.hidden=true;
-  }
-  skip.onclick=finish;
-  if(matchMedia('(prefers-reduced-motion: reduce)').matches){finish();return}
-  battle.hits.forEach(([target,damage],i)=>setTimeout(()=>{
-    if(seq!==animation)return;
-    hp[target]-=damage;draw();
-    const dir=target?1:-1;
-    fighters[1-target].animate([{transform:'none'},{transform:'translateX('+dir*14+'px)'},{transform:'none'}],310);
-    fighters[target].animate([{filter:'brightness(2)'},{transform:'translateX('+dir*6+'px)'},{filter:'none'}],390);
-    log.textContent='Удар '+(i+1)+' · −'+damage+' HP';
-  },800+i*700));
-  setTimeout(finish,800+battle.hits.length*700);
 }
 
 export async function showDuels(profile,items){
   const gen=++generation;
   clearInterval(interval);
+  $('fighter-choice').hidden=true;
+  $('hero-picker').close();
   if(dialog.open)dialog.close();
   visibleBattle=null;
   box.hidden=false;
@@ -123,6 +105,39 @@ export async function showDuels(profile,items){
       <p>Победа +25 MMR, поражение −25 до ближайшей достигнутой тысячи. Старт с нуля. До трёх боёв с одним соперником за скользящие 24 часа. Вызов действует 5 минут.</p>
     </details>`;
   const notice=$('duel-notice');
+  const picker=$('hero-picker'),choice=$('fighter-choice'),grid=$('hero-grid');
+  const all=await roster;
+  if(gen!==generation)return;
+  const editable=me===profile;
+  let selected=0;
+  choice.hidden=!all.length;
+  choice.disabled=!editable;
+  picker.querySelector('button').onclick=()=>picker.close();
+  function displayHero(id){
+    if(!all.length)return;
+    const hero=all.find(h=>h.id===id)||all[profile%all.length];
+    if(selected===hero.id)return;
+    selected=hero.id;
+    choice.innerHTML=`<img alt="" src="${imagePath(hero)}"><span><small>Герой дуэлей</small><b></b></span>${editable?'<em>Сменить ↗</em>':''}`;
+    choice.querySelector('b').textContent=hero.name;
+  }
+  choice.onclick=()=>{
+    if(!editable||pending)return;
+    grid.replaceChildren();
+    for(const h of all){
+      const option=document.createElement('button'),img=document.createElement('img');
+      img.alt='';img.src=imagePath(h);
+      option.type='button';option.setAttribute('aria-pressed',String(h.id===selected));
+      option.append(img,document.createTextNode(h.name));
+      option.onclick=()=>{
+        picker.close();
+        if(h.id!==selected)submit('select',String(h.id));
+      };
+      grid.append(option);
+    }
+    picker.showModal();
+    grid.querySelector('[aria-pressed=true]')?.focus();
+  };
   const byKey=new Map(items.map(item=>[item.key,item]));
   async function loadGear(id){
     const row=await read(db+'/live/itemCases/'+id+'.json');
@@ -144,6 +159,7 @@ export async function showDuels(profile,items){
     try{
       const [target,mine]=await Promise.all([read(url(profile)),me&&me!==profile?read(url(me)):null]);
       if(gen!==generation||pending)return;
+      displayHero(target?.hero);
       const self=(me===profile?target:mine)||{};
       const now=Date.now();
       const incoming=Object.values(self.in||{}).filter(x=>x.until>now);
@@ -181,7 +197,11 @@ export async function showDuels(profile,items){
     if(!button||!me||pending||gen!==generation)return;
     const {duel,other,id}=button.dataset;
     if(duel==='watch'){if(visibleBattle)replay(visibleBattle,me);return}
-    pending=true;
+    await submit(duel,other,id);
+  };
+  async function submit(duel,other,id){
+    if(pending||gen!==generation||!me)return;
+    pending=true;choice.disabled=true;
     box.querySelectorAll('button').forEach(b=>b.disabled=true);
     notice.textContent='Подтверждаем…';
     try{
@@ -197,7 +217,7 @@ export async function showDuels(profile,items){
       }
       throw Error();
     }catch{notice.textContent='Не удалось подтвердить действие. Проверь статус вызова.'}
-    finally{pending=false;previous='';if(gen===generation){box.querySelectorAll('button').forEach(b=>b.disabled=false);refresh()}}
+    finally{pending=false;previous='';if(gen===generation){choice.disabled=!editable;box.querySelectorAll('button').forEach(b=>b.disabled=false);refresh()}}
   };
   interval=setInterval(refresh,me?5000:30000);
   refresh();
