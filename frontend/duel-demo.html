@@ -21,15 +21,40 @@ small{font-weight:normal;color:#a6c4bd}
 <dialog open id="duel-arena" aria-label="Пробная дуэль">
 <div class="duel-row"><strong>ZIPLINE / ПРОБНАЯ ДУЭЛЬ</strong><small>Без рейтинга</small></div>
 <div class="arena-hud"><select aria-label="Левый герой"></select>VS<select aria-label="Правый герой"></select></div>
+<div class="arena-hud" id="gear"><select aria-label="Сборка слева"></select><select aria-label="Сборка справа"></select></div>
+<div class="arena-hud"><small id="strength"></small></div>
 <div class="duel-stage"><canvas width="384" height="204"></canvas>
 <div class="hp-tag"><b></b><div><i></i></div></div>
 <div class="hp-tag"><b></b><div><i></i></div></div></div>
 <div class="duel-row"><span id="result" aria-live="polite">Загрузка…</span><button disabled>Ещё бой</button></div>
 </dialog>
 <script type="module">
+import {simulate} from './combat.js';
+import {matchup,stack,describe} from './power.js?v=3';
 import {sprite,perform,places} from './arena.js?v=4';
 const fighters={Abrams:'atlas',Baba:'baba',Apollo:'fencer',Calico:'nano'};
-const picks=[...document.querySelectorAll('select')],button=document.querySelector('button'),log=document.querySelector('#result');
+const kits=[
+  ['Пусто',[]],
+  ['2 · Темп', ['upgrade_clip_size','upgrade_rapid_rounds'],0],
+  ['4 · II тир',["upgrade_active_reload","upgrade_fleetfoot_boots","upgrade_intensifying_clip","upgrade_kinetic_sash"],1],
+  ['12 · IV тир',["upgrade_aprounds","upgrade_capacitor","upgrade_banshee_slugs","upgrade_crushing_fists","upgrade_fervor","upgrade_glass_cannon","upgrade_critshot","upgrade_ricochet","upgrade_proc_silence","upgrade_enchanted_holsters","upgrade_tech_overflow","upgrade_cheat_death"],3]
+];
+const gear=[...document.querySelectorAll('#gear select')];
+for(const select of gear){
+  kits.forEach(([label],i)=>select.add(new Option(label,i)));
+  select.value='1';
+  select.onchange=preview;
+}
+function preview(){
+  const teams=gear.map(el=>{
+    const [,keys,tier]=kits[el.value];
+    return keys.map(key=>stack(describe({key,tier,name:key})));
+  });
+  const {left,right,percent}=matchup(...teams);
+  document.querySelector('#strength').textContent='Сила '+left.total.toFixed(1)+' / '+right.total.toFixed(1)+' · Шансы '+percent.toFixed(1)+'% / '+(100-percent).toFixed(1)+'%';
+  return percent;
+}
+const picks=[...document.querySelectorAll('.arena-hud:not(#gear) select')].slice(0,2),button=document.querySelector('button'),log=document.querySelector('#result');
 for(const pick of picks)for(const [name,key] of Object.entries(fighters))pick.add(new Option(name,key));
 picks[0].value='nano';
 const rand=n=>Math.floor(Math.random()*n);
@@ -37,20 +62,13 @@ async function play(){
   button.disabled=true;
   picks.forEach(p=>p.disabled=true);
   const actors=await Promise.all(picks.map(p=>sprite({key:p.value})));
-  const hits=[],hp=[100,100],winner=rand(2),arena=rand(3);
-  for(let i=0;i<4;i++){
-    const first=rand(2);
-    for(const target of [first,1-first]){
-      const damage=13+rand(12);
-      hits.push([target,damage]);hp[target]-=damage;
-    }
-  }
-  hits.push([1-winner,hp[1-winner]]);
+  gear.forEach(p=>p.disabled=true);
+  const {hits,winner}=simulate(preview(),Math.random),arena=rand(3);
   log.textContent=places[arena];
   perform(document.querySelector('canvas'),{hits,arena},actors,document.querySelectorAll('.hp-tag'),
     (i,d)=>log.textContent='Удар '+i+' · −'+d+' HP',()=>{
       log.textContent='Победа · '+picks[winner].selectedOptions[0].text+' ('+(winner?'справа':'слева')+')';
-      button.disabled=false;picks.forEach(p=>p.disabled=false);
+      button.disabled=false;gear.forEach(p=>p.disabled=false);picks.forEach(p=>p.disabled=false);
     });
 }
 button.onclick=play;
