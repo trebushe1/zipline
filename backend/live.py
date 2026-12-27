@@ -136,9 +136,11 @@ async def main() -> None:
     steam_task = asyncio.create_task(steam_watch.run(tg, deadline, live_site))
 
     # Reddit runs on its own clock (one request a minute without API keys); its failures stay its own.
-    reddit_feed = reddit.Feed(tg)
-    await reddit_feed.load(live_site)
-    reddit_task = asyncio.create_task(reddit.run(reddit_feed, live_site, deadline))
+    reddit_task = None
+    if config.REDDIT_ENABLED:
+        reddit_feed = reddit.Feed(tg)
+        await reddit_feed.load(live_site)
+        reddit_task = asyncio.create_task(reddit.run(reddit_feed, live_site, deadline))
     # Hero and item stats from deadlock-api.com every few hours, for the «Мета» page and post drafts.
     from . import esports
     esports_task = asyncio.create_task(esports.run(tg, live_site, deadline))
@@ -326,14 +328,15 @@ async def main() -> None:
         radar_task.cancel()
         if presence_task:
             presence_task.cancel()
-        if not reddit_task.done() and time.time() < deadline:
-            reddit_task.cancel()  # stopped early: no need to finish the current wait
-        try:
-            await reddit_task
-        except asyncio.CancelledError:
-            pass
-        except Exception:
-            log.exception("reddit collector failed")
+        if reddit_task:
+            if not reddit_task.done() and time.time() < deadline:
+                reddit_task.cancel()  # stopped early: no need to finish the current wait
+            try:
+                await reddit_task
+            except asyncio.CancelledError:
+                pass
+            except Exception:
+                log.exception("reddit collector failed")
         if publish_task:
             await publish_task
         if unpublished:

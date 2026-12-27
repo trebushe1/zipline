@@ -8,6 +8,8 @@ on:
     paths:
       - backend/steam_login.py
       - backend/duels.py
+      - backend/live.py
+      - backend/config.py
       - .github/workflows/live.yml
   workflow_dispatch:
     inputs:

@@ -171,9 +171,19 @@ def ingest(payload: dict, x_ingest_secret: str = Header("")):
     return {"accepted": new}
 
 
+if not config.REDDIT_ENABLED:
+    from fastapi.responses import RedirectResponse
+
+    @app.get("/reddit.html")
+    def reddit_disabled():
+        return RedirectResponse("changes.html", status_code=302)
+
+
 @app.get("/reddit.json")
 def reddit_feed():
     """The Reddit page's data, kept fresh locally by `python -m backend.reddit`."""
+    if not config.REDDIT_ENABLED:
+        raise HTTPException(404)
     state = json.loads(reddit.FILE.read_text(encoding="utf-8")) if reddit.FILE.exists() else {"posts": []}
     return reddit.page(state) | {"realtimeUrl": None}
 

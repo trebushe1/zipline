@@ -104,7 +104,14 @@ def export(last_poll: dict) -> None:
     bust_cache(SITE / "index.html", ("styles.css", "app.js"))
     bust_cache(SITE / "changes.html", ("styles.css", "changes.js"))
     bust_cache(SITE / "heroes.html", ("styles.css", "heroes.js"))
-    bust_cache(SITE / "reddit.html", ("styles.css", "reddit.js"))
+    if config.REDDIT_ENABLED:
+        bust_cache(SITE / "reddit.html", ("styles.css", "reddit.js"))
+    else:
+        (SITE / "reddit.js").unlink(missing_ok=True)
+        (SITE / "reddit.html").write_text(
+            '<!doctype html><html lang="ru"><meta charset="utf-8">'
+            '<meta http-equiv="refresh" content="0;url=changes.html">'
+            '<title>Zipline</title><a href="changes.html">Изменения</a></html>', encoding="utf-8")
     bust_cache(SITE / "items.html", ("styles.css", "items.js"))
     bust_cache(SITE / "tierlist.html", ("styles.css", "tierlist.js"))
     bust_cache(SITE / "esports.html", ("styles.css", "esports.css", "esports.js"))
@@ -119,7 +126,8 @@ def export(last_poll: dict) -> None:
     (SITE / "esports.json").write_text(json.dumps(snapshot, ensure_ascii=False), encoding="utf-8")
     bust_cache(SITE / "meta.html", ("styles.css", "meta.js"))
     (SITE / "meta.json").write_text(json.dumps(meta_snapshot(), ensure_ascii=False), encoding="utf-8")
-    (SITE / "reddit.json").write_text(json.dumps(reddit_snapshot(), ensure_ascii=False), encoding="utf-8")
+    if config.REDDIT_ENABLED:
+        (SITE / "reddit.json").write_text(json.dumps(reddit_snapshot(), ensure_ascii=False), encoding="utf-8")
     if PATCHES.exists():
         shutil.copytree(PATCHES, SITE / "patches")
         # Where the changes page listens for builds that are newer than this deploy.

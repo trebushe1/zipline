@@ -61,6 +61,7 @@ SITE_URL = os.environ.get("SITE_URL", "https://trebushe1.github.io/zipline/").rs
 
 # Reddit page (backend/reddit.py). With API keys the scores come from the official API,
 # without them from the public RSS feeds (one request a minute, no scores).
+REDDIT_ENABLED = os.environ.get("REDDIT_ENABLED") == "1"
 REDDIT_SUBREDDIT = os.environ.get("REDDIT_SUBREDDIT", "DeadlockTheGame")
 REDDIT_CLIENT_ID = os.environ.get("REDDIT_CLIENT_ID", "")
 REDDIT_CLIENT_SECRET = os.environ.get("REDDIT_CLIENT_SECRET", "")
