@@ -139,23 +139,26 @@ export async function showDuels(profile,items){
   });
   function phase(){
     if(!draft||Date.now()>=draft.until)return null;
-    const banning=Date.now()<draft.banUntil&&Object.keys(draft.bans||{}).length<2;
+    const banning=Object.keys(draft.bans||{}).length<2;
+    if(banning&&Date.now()>=draft.banUntil)return null;
     if(banning)return draft.bans?.['u'+me]?null:'ban';
     return draft.picks?.['u'+me]?null:'pick';
   }
   function renderDraft(){
     if(!draft)return;
     const now=Date.now(),bans=Object.values(draft.bans||{}),mine=draft.picks?.['u'+me];
-    const banning=now<draft.banUntil&&bans.length<2;
+    const banning=bans.length<2;
     const left=Math.max(0,Math.ceil((draft.until-now)/1000));
     const action=phase();
     const name=id=>all.find(h=>h.id===id)?.name;
     $('draft-time').textContent=left+' с';
     $('draft-title').textContent=!left?'Подготовка боя':banning?'Запрет героя':'Выбор героя';
     $('draft-info').textContent=!left?'Время истекло. Ждём результат…':pending?'Подтверждаем…':banning?
-      (action?'Запрети одного героя для обоих':'Ждём запрета соперника')+' · '+Math.ceil((draft.banUntil-now)/1000)+' с':
+      now>=draft.banUntil?'Подтверждаем оба запрета…':(action?'Запрети одного героя для обоих':'Ждём запрета соперника')+' · '+Math.ceil((draft.banUntil-now)/1000)+' с':
       mine?'Твой герой — '+name(mine)+'. Ждём соперника…':'Выбери героя для этого боя. По истечении времени — случайный выбор.';
-    $('draft-bans').textContent='Запрещены · '+(bans.map(name).join(', ')||'—');
+    const rival=draft.players.find(uid=>Number(uid)!==Number(me));
+    const banName=uid=>name(draft.bans?.['u'+uid])||'—';
+    $('draft-bans').textContent='Твой бан · '+banName(me)+'  /  Бан соперника · '+banName(rival);
     buttons.forEach((b,i)=>{
       const id=all[i].id,banned=bans.includes(id);
       b.disabled=pending||!action||banned;

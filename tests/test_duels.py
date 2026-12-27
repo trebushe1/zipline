@@ -230,10 +230,37 @@ class Draft(unittest.IsolatedAsyncioTestCase):
         await self.act(2,'ban',a)
         self.arena=json.loads(json.dumps(self.arena))
         self.assertEqual(await self.act(1,'ban',b,11000),'invalid')
-        self.assertEqual(await self.act(1,'pick',b,11000),'drafted')
+        self.assertEqual(await self.act(1,'pick',b,11000),'invalid')
+        self.assertEqual(await self.act(1,'timeout',1,11000),'drafted')
+        bans=self.arena['u1']['draft']['bans']
+        self.assertEqual(bans['u2'],a)
+        self.assertNotEqual(bans['u1'],a)
+        self.assertEqual(await self.act(1,'pick',bans['u1'],11001),'invalid')
+        b=next(h for h in duels.ROSTER if h not in bans.values())
+        self.assertEqual(await self.act(1,'pick',b,11002),'drafted')
         self.assertEqual(await self.act(1,'timeout',1,30999),'wait')
         self.assertEqual(await self.act(1,'timeout',1,31000),'fought')
         self.assertEqual(self.arena['u1']['last']['heroes'][0],b)
         self.assertNotIn(a,self.arena['u1']['last']['heroes'])
         self.assertEqual(await self.act(1,'timeout',1,31001),'closed')
         self.fight.assert_awaited_once()
+
+    async def test_no_bans_and_scheduler(self):
+        site=AsyncMock()
+        site.get.return_value=self.arena
+        async def run(*args):
+            return await self.act(1,'timeout',1,11000)
+        with patch.object(duels,'commit',side_effect=run), patch.object(duels.time,'time',return_value=11):
+            self.assertEqual(await duels.expire_drafts(site,None,[]),31000)
+        bans=self.arena['u1']['draft']['bans']
+        self.assertEqual(bans,self.arena['u2']['draft']['bans'])
+        self.assertEqual(len(set(bans.values())),2)
+        self.assertEqual(await self.act(1,'timeout',1,31000),'fought')
+        self.assertTrue(set(bans.values()).isdisjoint(self.arena['u1']['last']['heroes']))
+
+    async def test_same_ban_retry(self):
+        a,b=duels.ROSTER[:2]
+        self.assertEqual(await self.act(2,'ban',a),'drafted')
+        self.assertEqual(await self.act(1,'ban',a),'invalid')
+        self.assertEqual(await self.act(1,'ban',b),'drafted')
+        self.assertEqual(self.arena['u2']['draft']['bans'],{'u1':b,'u2':a})

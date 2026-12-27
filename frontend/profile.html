@@ -690,7 +690,7 @@ function sync(){
   const current=el('account').textContent.match(/^SteamID (765\d{14})$/);
   if(current){
     const uid=Number(BigInt(current[1])-76561197960265728n);
-    import('./duels.js?v=13').then(m=>m.showDuels(uid,items)).catch(()=>{
+    import('./duels.js?v=14').then(m=>m.showDuels(uid,items)).catch(()=>{
       el('duels').hidden=false;el('duels').textContent='Дуэли временно недоступны.';
     });
   }

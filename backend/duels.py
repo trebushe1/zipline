@@ -156,6 +156,18 @@ async def draft_action(arena, actor, hero, action, nonce, now, fight):
         return 'closed'
     bans=dict(draft.get('bans',{}))
     picks=dict(draft.get('picks',{}))
+    if len(bans)<2 and now>=draft['banUntil']:
+        if action!='timeout' and now<draft['until']:
+            return 'invalid'
+        for uid in (a,b):
+            owner=f'u{uid}'
+            if owner not in bans:
+                bans[owner]=secrets.choice([h for h in ROSTER
+                    if h not in bans.values() and h not in picks.values()])
+        if now<draft['until']:
+            for player in (left,right):
+                player['draft']=dict(draft,bans=bans)
+            return 'drafted'
     if now < draft['until']:
         banning=now<draft['banUntil'] and len(bans)<2
         if action=='timeout':
@@ -315,9 +327,12 @@ async def expire_drafts(site,client,catalog):
         d=row.get('draft')
         if not d or uid!=f'u{d["players"][0]}':
             continue
-        if d['until']<=now:
+        due=d['banUntil'] if len(d.get('bans',{}))<2 else d['until']
+        if due<=now:
             if await commit(site,client,catalog,d['players'][0],1,'timeout',d['id'])=='retry':
                 return 0
+            if now<d['until']:
+                deadline=min(deadline,d['until'])
         else:
-            deadline=min(deadline,d['until'])
+            deadline=min(deadline,due)
     return deadline
