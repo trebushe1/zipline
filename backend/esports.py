@@ -5,7 +5,7 @@ import hashlib
 import re
 import time
 from html.parser import HTMLParser
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, unquote
 
 API = "https://liquipedia.net/deadlock/api.php"
 HEADERS = {"User-Agent": "ZiplineDeadlock/1.0 (https://github.com/trebushe1/zipline)",
@@ -27,7 +27,8 @@ def stream(href):
 
 
 class Ticker(HTMLParser):
-    def __init__(self):
+    def __init__(self, event=""):
+        self.event = event
         super().__init__()
         self.matches = []
         self.section = None
@@ -89,12 +90,56 @@ class Ticker(HTMLParser):
         _, cls = self.stack.pop()
         if "match-ticker-card" in cls:
             r = self.row
+            r["event"] = r["event"] or self.event
             if len(r["teams"]) == 2 and r["start"] and r["event"]:
                 r["teams"] = [t or "TBD" for t in r["teams"]]
                 identity = str(r["start"]) + "|" + r["event"] + "|" + "|".join(sorted(r["teams"]))
                 r["room"] = hashlib.sha256(identity.encode()).hexdigest()[:24]
                 self.matches.append(r)
             self.row = None
+
+
+def reconcile(rows, html):
+    """Match local tournament cards only when time, round and known teams agree."""
+    local = Ticker(rows[0]["event"])
+    local.feed(html)
+    channels = list(dict.fromkeys(re.findall(
+        r'href="(https://(?:www\.)?twitch\.tv/[a-zA-Z0-9_]{2,30})/?"', html)))[:4]
+    for row in rows:
+        options = [m for m in local.matches
+                   if m["detail"] == row["detail"] and abs(m["start"]-row["start"]) <= 3600
+                   and all(t == "TBD" or t in m["teams"] for t in row["teams"])]
+        if len(options) != 1:
+            continue
+        match = options[0]
+        if sum(r["detail"] == match["detail"] and abs(r["start"]-match["start"]) <= 3600
+               for r in rows) != 1:
+            continue
+        if "TBD" in row["teams"]:
+            row.update(match)
+        if not row.get("links") and row["status"] != "done":
+            row["links"] = channels.copy()
+
+
+async def tournament_cards(client, rows):
+    now = time.time()
+    groups = {}
+    for row in rows:
+        page = urlsplit(row.get("page", "")).path
+        if (row["status"] != "done" and page.startswith("/deadlock/")
+                and -43200 <= now-row["start"] <= 21600):
+            groups.setdefault(page, []).append(row)
+    for page, group in sorted(groups.items(), key=lambda p:min(abs(now-r["start"]) for r in p[1]))[:3]:
+        if not any("TBD" in r["teams"] or not r.get("links") for r in group):
+            continue
+        try:
+            await asyncio.sleep(2)
+            res = await client.get(API, params={"action":"parse","page":unquote(page[10:]),
+                "prop":"text","format":"json"}, headers=HEADERS, timeout=10)
+            res.raise_for_status()
+            reconcile(group, res.json()["parse"]["text"]["*"])
+        except Exception as exc:
+            log.warning("Tournament cards unavailable: %s", exc)
 
 
 async def collect(client):
@@ -105,6 +150,7 @@ async def collect(client):
     ticker.feed(response.json()["parse"]["text"]["*"])
     if not ticker.matches:
         raise ValueError("Liquipedia returned no readable series")
+    await tournament_cards(client, ticker.matches)
     logos = {}
     for match in ticker.matches:
         for name, pair in zip(match["teams"], match.pop("logos")):
