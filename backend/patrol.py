@@ -31,25 +31,39 @@ def pay(s, elapsed, draw):
             s['bonuses'] = s.get('bonuses',0)+1
 
 
+def loot_grade(kind, luck, draw):
+    # One mutually exclusive roll. Base weights are in hundredths of a percent.
+    factor = {'boss':3,'gold':4}.get(kind,1)*(100+min(50,luck))
+    roll = draw(1000000)
+    for grade, weight in enumerate((150,40,9,1)):
+        roll -= weight*factor
+        if roll < 0:
+            return grade
+    return None
+
+
+def stash(s, item):
+    bag = s.get('bag', [])
+    def same(i):
+        return i['slot']==item['slot'] and i['stat']==item['stat']
+    if any(same(i) and i['value']>=item['value'] for i in [*bag,*s.get('gear',{}).values()]):
+        return
+    keep = [i for i in bag if not same(i)]
+    s['bag'] = sorted(keep+[item],key=lambda x:-x['value'])[:12]
+
+
 def victory(s, draw):
     s['kills'] += 1
     if not s.get('farm'):
         s['rooms'] += 1
     floor = (s['rooms']-1)//10+1
     kind = 'training' if s.get('farm') else enemy(s['rooms'], s['seed'])
-    chance = {'boss':250, 'gold':400}.get(kind,20) + min(50,s.get('luck',0))
-    if kind=='training':
-        s['dryTraining']=s.get('dryTraining',0)+1
-    if draw(1000) < chance or s.get('dryTraining',0)>=20:
-        s['dryTraining']=0
-        grade = draw(100)
-        rarity = 3 if grade < 2 else 2 if grade < 12 else 1 if grade < 40 else 0
+    rarity = loot_grade(kind,s.get('luck',0),draw)
+    if rarity is not None:
         slot = 's'+str(draw(4))
         item = dict(id=s['kills'], slot=slot, rarity=rarity, stat=draw(4),
                     value=(2+min(floor,40)+draw(4))*(rarity+1))
-        bag = s.get('bag', [])
-        # Keep the strongest spares when unattended.
-        s['bag'] = sorted(bag+[item],key=lambda x:-x['value'])[:12]
+        stash(s,item)
     if kind == 'boss':
         s.pop('health',None)
         s['drainFraction']=0

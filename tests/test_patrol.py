@@ -63,7 +63,7 @@ class Patrol(unittest.TestCase):
         t=100
         for i in range(50):
             t+=s['period']
-            s=self.step('tick',t,draw=lambda n:0 if n==1000 else n-1)
+            s=self.step('tick',t,draw=lambda n:0 if n==1000000 else n-1)
             self.assertEqual(s['rooms'],i+1)
         self.assertEqual(s['record'],5)
         self.assertTrue(s['bag'])
@@ -92,7 +92,7 @@ class Patrol(unittest.TestCase):
             s=self.step('tick',t)
             self.assertEqual((s['farm'],s['rooms']),(left,9))
         self.assertNotIn('gear',s)
-        self.assertEqual(s['dryTraining'],3)
+        self.assertFalse(s.get('bag'))
         self.assertEqual(s['next'],'boss')
         self.assertEqual(s['kills'],12)
 
@@ -180,22 +180,29 @@ class Health(unittest.TestCase):
 
 class Loot(unittest.TestCase):
     def test_exact_rates(self):
-        from backend.patrol import victory
-        for room,seed,expected in [(1,0,20),(10,0,250),(1,46,400)]:
+        from backend.patrol import loot_grade
+        for kind,mult in [('street',1),('training',1),('boss',3),('gold',4)]:
             for luck in (0,50):
-                drops=0
-                for roll in range(1000):
-                    s=dict(rooms=room-1,kills=0,seed=seed,luck=luck)
-                    victory(s,lambda n:roll if n==1000 else n-1)
-                    drops+=bool(s.get('bag'))
-                self.assertEqual(drops,expected+luck)
+                start=0
+                for grade,weight in enumerate([150,40,9,1]):
+                    end=start+weight*mult*(100+luck)
+                    for roll in (start,end-1):
+                        self.assertEqual(loot_grade(kind,luck,lambda n:roll),grade)
+                    start=end
+                self.assertIsNone(loot_grade(kind,luck,lambda n:start))
 
-    def test_training_safety_net(self):
+    def test_no_guarantee(self):
         from backend.patrol import victory
-        s=dict(farm=1,rooms=2,kills=0,seed=0)
-        for i in range(19):
+        s=dict(farm=1,rooms=2,kills=0,seed=0,dryTraining=19)
+        for i in range(500):
             victory(s,lambda n:n-1)
             self.assertNotIn('bag',s)
-        victory(s,lambda n:n-1)
-        self.assertEqual(len(s['bag']),1)
-        self.assertEqual(s['dryTraining'],0)
+
+    def test_spares(self):
+        from backend.patrol import stash
+        s={}
+        for value in (8,4,10,10):
+            stash(s,dict(slot='s1',stat=1,value=value))
+        self.assertEqual([x['value'] for x in s['bag']],[10])
+        stash(s,dict(slot='s1',stat=2,value=5))
+        self.assertEqual(len(s['bag']),2)
