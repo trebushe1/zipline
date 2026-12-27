@@ -22,7 +22,7 @@ function tools(c){
   }
   return {rect,line,oval,glow};
 }
-function landscape(k){
+export function landscape(k){
   const bg=document.createElement('canvas');bg.width=W;bg.height=H;
   const c=bg.getContext('2d'),{rect:r,line:l,oval:o,glow:g}=tools(c);
   let seed=147;
@@ -269,7 +269,7 @@ function face(c,s,back){
     if(has('beret'))o(-7,-20,6,3,col);
   }
 }
-function puppet(c,s,t,strike,hurt,fallen,victory){
+export function puppet(c,s,t,strike,hurt,fallen,victory){
   const {cloth,trim,kind,key}=s||{cloth:'#527580',trim:'#f9ba6c',kind:'coat'};
   const {rect:r,line:l,oval:o}=tools(c);
   const is=(...keys)=>keys.includes(key);

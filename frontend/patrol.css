@@ -1,0 +1,13 @@
+#patrol{position:fixed;bottom:12px;right:12px;z-index:45;color:#fff4d5;background:#102121;border:1px solid #aa8950;border-radius:10px;box-shadow:0 6px 24px #0005;font:700 14px var(--mono);max-width:calc(100vw - 24px);overflow:auto;max-height:85dvh}
+#patrol button,#patrol a{cursor:pointer;background:transparent;color:inherit;font:inherit;border:0;text-decoration:none;padding:10px 12px}
+#patrol button:disabled{opacity:.6;cursor:wait}
+#patrol #patrol-fold{width:100%;display:flex;align-items:center;justify-content:space-between;gap:15px}
+#patrol section{width:min(410px,calc(100vw - 26px));padding:0 12px 12px}
+#patrol canvas{display:block;width:100%;image-rendering:pixelated;border-radius:5px}
+#patrol progress{accent-color:#7be4be;width:100%;height:8px;display:block;margin:7px 0}
+#patrol .pat-line{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-top:8px}
+#patrol #patrol-run{background:#ffcf77;color:#241a0f;border-radius:4px}
+#patrol a{color:#8ce6cb}
+#patrol summary{cursor:pointer;margin-top:10px;color:#cebf9e}
+#patrol small{font:13px/1.4 system-ui;color:#d4decf}
+#patrol [hidden]{display:none}

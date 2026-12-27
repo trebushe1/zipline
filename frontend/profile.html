@@ -131,6 +131,8 @@
 <link rel="stylesheet" href="duels.css?v=4">
   <link rel="stylesheet" href="profile-menu.css">
   <script defer src="profile-menu.js"></script>
+  <link rel="stylesheet" href="patrol.css">
+  <script type="module" src="patrol.js"></script>
 </head>
 <body>
   <header class="masthead">
@@ -192,7 +194,7 @@
   <summary><span>✦ КЕЙС · SINNER’S SACRIFICE</span><span id="w-progress">Коллекция</span></summary>
   <div class="w-room">
     <div class="w-head"><small>ZIPLINE　✦　МАГАЗИН　01</small><h2>Sinner’s Sacrifice</h2>
-      <p>Один стартовый кейс на аккаунт Steam · Один предмет</p></div>
+      <p>Стартовый кейс и добыча патруля · Один предмет за открытие</p></div>
     <div class="w-machine"><div class="w-marquee">★　 VII　 ◆　 VII　 ◆　 VII　 ★</div><div class="w-window"><div id="w-reel"></div></div><div class="w-slot"><span>✦</span></div></div>
     <div id="w-drop" role="status" aria-live="polite"></div>
     <div class="w-tools">
@@ -202,7 +204,7 @@
     <p id="w-count"></p>
     <details class="w-info"><summary>Шансы и правила</summary>
       <p>800 душ — 70% · 1 600 — 23% · 3 200 — 6% · 6 400 — 1%. Внутри тира шансы равны. Только стандартный магазин.</p>
-      <p>Открытие доступно один раз в своём профиле Steam. Повторы автоматически усиливают предмет в той же ячейке. Ранги I–VI требуют 1, 2, 4, 8, 16 и 32 копии. Каждый ранг сверх первого даёт +20% от базовой силы. Надеть предмет можно во вкладке «Сундук».</p>
+      <p>Стартовый кейс выдаётся один раз. Дополнительные кейсы приносит патруль. Повторы автоматически усиливают предмет в той же ячейке. Ранги I–VI требуют 1, 2, 4, 8, 16 и 32 копии. Каждый ранг сверх первого даёт +20% от базовой силы. Надеть предмет можно во вкладке «Сундук».</p>
       <p>Это фанатская коллекция Zipline. Предметы не влияют на матчи и не имеют денежной стоимости.</p>
     </details>
     <div class="w-label">✦　Альбом　✦</div><div id="w-book"></div>
@@ -238,7 +240,7 @@
   </div>
 </main>
 
-<script type="module" src="profile.js?v=session3"></script>
+<script type="module" src="profile.js?v=session4"></script>
 <script type="module">
 import {describe,strength,stack} from "./power.js?v=3";
 // Standard shop snapshot 6965. Keep in sync with CASE_TIERS.
@@ -453,8 +455,7 @@ function display(){
   const n=state.counts.filter(Boolean).length,d=extras(state.counts);
   el('w-progress').textContent=n+' / '+items.length;
   el('w-count').textContent='Предметов в альбоме: '+n+' из '+items.length+'　·　Объединено повторов: '+d;
-  openButton.disabled=busy||!owner||!ready||used;
-  openButton.textContent=used?'Кейсов нет · 0':busy?'Открываем…':ready?'Открыть кейс · 1':'Проверяем кейс…';
+  updateButton();
   book.innerHTML=items.map((b,i)=>{
     const count=state.counts[i],own=count>0,boost=stack(b,count);
     return `<div class="w-card ${!own?'w-locked':b.tier===3?'w-gold':''}" style="--tone:${b.tone}" title="${b.name} · ${own?'В коллекции':'Пока не получен'}">
@@ -467,7 +468,16 @@ function ribbon(ids){
   reel.innerHTML=ids.map(i=>`<span style="--tone:${items[i].tone}">${art(i)}${items[i].name}</span>`).join('');
 }
 function slide(x){reel.style.transform='translate3d('+(-68-136*x)+'px,0,0)'}
-let ready=false,used=false,recheck;
+let ready=false,used=false,recheck,earned=0,opened=0;
+function updateButton(){
+  openButton.disabled=busy||!owner||(used?!earned:!ready);
+  openButton.textContent=busy?'Открываем…':used?(earned?'Открыть кейс · '+earned:'Кейсов нет · 0'):ready?'Открыть кейс · 1':'Проверяем кейс…';
+}
+window.addEventListener('patrol-state',({detail})=>{
+  if(!owner||busy||!used||String(BigInt(detail.id)+76561197960265728n)!==owner)return;
+  if((detail.state.opened||0)!==opened){check(owner,activeSpin);return}
+  earned=detail.state.cases||0;updateButton();
+});
 function identity(){
   const steam=el('account').textContent.match(/^SteamID (765\d{14})$/);
   return steam&&!el('logout').hidden&&el('tagline').textContent==='STEAM / МОЙ ПРОФИЛЬ'?steam[1]:'';
@@ -624,7 +634,8 @@ async function publicInventory(token){
   }catch{if(token===activeSpin){inventory(null,'Инвентарь недоступен');view=null;showPower()}}
 }
 function receive(row){
-  const id=prize(row);
+  earned=row.patrol?.cases||0;opened=row.patrol?.opened||0;
+  const id=prize(row.patrol?.prize?{...row,item:row.patrol.prize}:row);
   if(id<0)throw Error();
   used=true;ready=false;
   inventory(row);
@@ -632,7 +643,7 @@ function receive(row){
   for(const entry of slots)if(entry)state.counts[entry.id]=entry.it.copies;
   state.claim=row.claim;save();
   ribbon([3,5,11,id,8,6,14]);slide(3);
-  drop.textContent='Стартовый кейс открыт · '+items[id].name+' · '+items[id].buff;
+  drop.textContent=(opened?'Последняя находка · ':'Стартовый кейс открыт · ')+items[id].name+' · '+items[id].buff;
   display();
 }
 async function check(user,token){
@@ -672,7 +683,7 @@ function sync(){
   if(user&&owner===user)return;
   clearTimeout(recheck);
   expanded=false;moreItems.hidden=true;
-  owner=user;activeSpin++;cancelAnimationFrame(frame);busy=ready=used=false;
+  earned=opened=0;owner=user;activeSpin++;cancelAnimationFrame(frame);busy=ready=used=false;
   panel.classList.remove('w-spinning');
   panel.hidden=!user&&el('account').textContent.startsWith('SteamID ');
   ribbon([3,5,11,0,8,6,14]);slide(3);
@@ -729,36 +740,46 @@ sound.onclick=()=>{
   unlock();chime(840,.14,.05);
 };
 async function spin(){
-  if(!owner||owner!==identity()||!ready||used||busy||panel.hidden)return;
+  if(!owner||owner!==identity()||(used?!earned:!ready)||busy||panel.hidden)return;
   const user=owner,token=++activeSpin;
   busy=true;unlock();display();drop.textContent='Подтверждаем открытие…';
   let row,claim;
+  const extra=used,serial=opened;
   try{
     const {db,path,secret}=await credentials(user);
     if(token!==activeSpin)return;
     const existing=await json(path);
     if(token!==activeSpin)return;
-    if(existing){busy=false;receive(existing);return}
+    if(extra){
+      if(!existing?.patrol?.cases||existing.patrol.opened!==serial){busy=false;receive(existing);return}
+      if(slots.slice(0,40).every(Boolean)){
+        busy=false;display();drop.textContent='Сундук заполнен. Освободи ячейку, чтобы открыть кейс.';return;
+      }
+    }else if(existing){busy=false;receive(existing);return}
     claim=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
-    const body=JSON.stringify(new URLSearchParams({state:secret,starter:claim}).toString());
+    const body=JSON.stringify(new URLSearchParams(extra?{state:secret,patrol:"open",serial}:{state:secret,starter:claim}).toString());
     const res=await fetch(db+'/steamLogin/inbox/'+claim[0]+'.json',{method:'PUT',body,signal:AbortSignal.timeout(9000)});
     if(!res.ok)throw Error();
     for(let i=0;i<15&&!row;i++){
       await new Promise(resolve=>setTimeout(resolve,1000));
       if(token!==activeSpin)return;
       row=await json(path);
+      if(extra&&row?.patrol?.opened===serial)row=null;
     }
     if(!row||prize(row)<0)throw Error();
     if(token!==activeSpin||user!==identity())return;
-    if(row.claim!==claim){busy=false;receive(row);return}
+    if(!extra&&row.claim!==claim){busy=false;receive(row);return}
   }catch{
     if(token!==activeSpin)return;
     busy=ready=false;display();drop.textContent='Проверяем, удалось ли открыть кейс…';
     recheck=setTimeout(()=>check(user,token),2500);return;
   }
-  const id=prize(row),b=items[id],isNew=!state.counts[id];
+  const id=extra?items.findIndex(b=>b.key===row.patrol.prize):prize(row),b=items[id],isNew=!state.counts[id];
   used=true;ready=false;
-  state.counts[id]=stack(items[id],row.copies).copies;state.claim=claim;save();
+  earned=row.patrol?.cases||0;opened=row.patrol?.opened||0;
+  state.counts[id]=[row,...Object.values(row.extras||{})].find(it=>it.item===b.key).copies||1;
+  state.claim=row.claim;save();
+  window.dispatchEvent(new Event('patrol-refresh'));
   chime(195,.11,.08,'triangle');
   const ids=Array.from({length:39},filler);
   ids[33]=id;ribbon(ids);slide(3);

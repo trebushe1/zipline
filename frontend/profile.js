@@ -125,6 +125,7 @@ async function login() {
         sessionStorage.removeItem(resumeCase);
       }
       localStorage.setItem(saved,state);
+      if(callback)window.dispatchEvent(new Event('steam-ready'));
       $('logout').hidden = false;
       $('signin').hidden = true;
       $('lookup').hidden = true;

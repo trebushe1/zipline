@@ -10,7 +10,7 @@ from urllib.parse import parse_qsl
 
 import httpx
 
-from . import config, duels
+from . import config, duels, patrol
 from .reward_stack import grant_item, move_stack
 
 log = logging.getLogger("zipline.login")
@@ -143,6 +143,12 @@ CASE_TIERS = (
 )
 
 
+def roll_item():
+    chance = secrets.randbelow(100)
+    tier = 0 if chance < 70 else 1 if chance < 93 else 2 if chance < 99 else 3
+    return secrets.choice(CASE_TIERS[tier])
+
+
 async def claim_starter(site, client, query):
     """One immutable roll per Steam account, including concurrent claims."""
     if not re.fullmatch(r"state=[0-9a-f]{64}&starter=[0-9a-f]{32}", query):
@@ -155,9 +161,7 @@ async def claim_starter(site, client, query):
     account = int(session["steam"]) - 76561197960265728
     if not 0 < account < 2**32:
         return
-    chance = secrets.randbelow(100)
-    tier = 0 if chance < 70 else 1 if chance < 93 else 2 if chance < 99 else 3
-    item = secrets.choice(CASE_TIERS[tier])
+    item = roll_item()
     path = f"/live/itemCases/{account}.json"
     response = await client.put(config.FIREBASE_DB_URL + path,
         headers={"Authorization": f"Bearer {await site._token()}", "if-match": "null_etag"},
@@ -249,6 +253,9 @@ async def run(site):
                     if not query:
                         continue
                     try:
+                        if "&patrol=" in query:
+                            await patrol.receive(site, client, query, update_inventory, CASE_TIERS, roll_item)
+                            continue
                         if "&duel=" in query:
                             await duels.receive(site, client, query, CASE_TIERS)
                             continue

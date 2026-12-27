@@ -8,6 +8,7 @@ on:
     paths:
       - backend/steam_login.py
       - backend/duels.py
+      - backend/patrol.py
       - backend/live.py
       - backend/config.py
       - .github/workflows/live.yml
