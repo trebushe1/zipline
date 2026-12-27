@@ -22,13 +22,15 @@ def fighter(uid, record):
     return record.get('hero') or ROSTER[uid % len(ROSTER)]
 
 # Execute the exact same balance module as the profile. No player data in source.
-ENGINE = (Path(__file__).resolve().parents[1] / 'frontend/power.js').read_text('utf8') + """
+COMBAT = (config.ROOT / "frontend/combat.js").read_text("utf8")
+ENGINE = COMBAT + "\n" + (Path(__file__).resolve().parents[1] / 'frontend/power.js').read_text('utf8') + """
+import {randomInt} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 const builds=JSON.parse(readFileSync(0,'utf8')).map(team=>
   team.map(it=>stack(describe(it),it.copies)));
 const {left,right,percent}=matchup(...builds);
 const stats=({total,bonus,penalty,links})=>({total,bonus,penalty,links});
-console.log(JSON.stringify({stats:[stats(left),stats(right)],odds:Math.round(percent*100)}));
+console.log(JSON.stringify({...simulate(percent,()=>randomInt(2**32)/2**32),stats:[stats(left),stats(right)],odds:Math.round(percent*100)}));
 """
 
 
@@ -64,20 +66,6 @@ async def matchup(builds):
 
 def rating(points, won):
     return points + STEP if won else max(points // 1000 * 1000, points - STEP)
-
-
-def strikes(winner):
-    """Eight exchanges followed by the decisive hit, synchronized for both viewers."""
-    hp = [100, 100]
-    frames = []
-    for _ in range(4):
-        first = secrets.randbelow(2)
-        for target in (first, 1-first):
-            damage = 13 + secrets.randbelow(12)
-            hp[target] -= damage
-            frames.append([target, damage])
-    frames.append([1-winner, hp[1-winner]])
-    return frames
 
 
 async def transition(arena, actor, other, action, nonce, now, fight):
@@ -123,9 +111,9 @@ async def transition(arena, actor, other, action, nonce, now, fight):
         if len(recent) >= 3:
             return 'limit'
         battle = await fight(src, dst)
-        winner = 0 if secrets.randbelow(10000) < battle['odds'] else 1
-        battle.update(arena=secrets.randbelow(3), heroes=[fighter(src, sender), fighter(dst, recipient)], id=nonce, players=[src,dst], winner=winner, at=now,
-                      hits=strikes(winner), before=[], after=[])
+        winner = battle['winner']
+        battle.update(arena=secrets.randbelow(3), heroes=[fighter(src, sender), fighter(dst, recipient)], id=nonce, players=[src,dst], at=now,
+                      before=[], after=[])
         for i, player in enumerate((sender, recipient)):
             prev = player.get('mmr', 0)
             points = rating(prev, i == winner)
@@ -135,7 +123,7 @@ async def transition(arena, actor, other, action, nonce, now, fight):
             pairs = {k:v for k,v in player.get('pairs', {}).items() if v and v[-1] > now-86400000}
             pairs[f'u{battle["players"][1-i]}'] = recent + [now]
             player[counter] = player.get(counter, 0) + 1
-            player.update(mmr=points, last=battle, busy=now+15000, pairs=pairs)
+            player.update(mmr=points, last=battle, busy=now+max(15000, 2000+910*len(battle["hits"])), pairs=pairs)
     elif action == 'decline':
         sender['declined'] = nonce
     elif action != 'cancel':
