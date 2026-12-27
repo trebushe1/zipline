@@ -105,20 +105,51 @@ def reconcile(rows, html):
     local.feed(html)
     channels = list(dict.fromkeys(re.findall(
         r'href="(https://(?:www\.)?twitch\.tv/[a-zA-Z0-9_]{2,30})/?"', html)))[:4]
-    for row in rows:
-        options = [m for m in local.matches
-                   if m["detail"] == row["detail"] and abs(m["start"]-row["start"]) <= 3600
-                   and all(t == "TBD" or t in m["teams"] for t in row["teams"])]
-        if len(options) != 1:
-            continue
-        match = options[0]
-        if sum(r["detail"] == match["detail"] and abs(r["start"]-match["start"]) <= 3600
-               for r in rows) != 1:
-            continue
-        if "TBD" in row["teams"]:
+    # Resolve exact slots first. An ambiguous time shift never overrides a known pair.
+    def compatible(r, m):
+        return (r["detail"].casefold() == m["detail"].casefold()
+                and abs(m["start"]-r["start"]) <= 3600
+                and all(t == "TBD" or t in m["teams"] for t in r["teams"]))
+
+    def apply(row, match):
+        if "TBD" in row["teams"] and "TBD" not in match["teams"]:
+            links = row.get("links", [])
             row.update(match)
+            row["links"] = match["links"] or links
         if not row.get("links") and row["status"] != "done":
-            row["links"] = channels.copy()
+            row["links"] = match["links"] or channels.copy()
+
+    remaining = list(rows)
+    cards = list({m["room"]:m for m in local.matches}.values())
+    for exact in (True, False):
+        def fits(r, m):
+            return compatible(r, m) and (not exact or r["start"] == m["start"])
+        for row in sorted(remaining, key=lambda r:r["teams"].count("TBD")):
+            options = [m for m in cards if fits(row, m)]
+            if len(options) != 1:
+                continue
+            match = options[0]
+            if any(r is not row and fits(r, match) and r["teams"].count("TBD") <= row["teams"].count("TBD")
+                   for r in remaining):
+                continue
+            apply(row, match)
+            remaining.remove(row)
+            cards.remove(match)
+    # Parallel anonymous slots are interchangeable only as a complete set.
+    for row in list(remaining):
+        if row not in remaining or row["teams"] != ["TBD","TBD"]:
+            continue
+        slots = [r for r in remaining if (r["start"],r["detail"],r["teams"]) ==
+                 (row["start"],row["detail"],row["teams"])]
+        options = [m for m in cards if compatible(row,m) and m["start"] == row["start"]]
+        if len(slots) == len(options) and all("TBD" not in m["teams"] for m in options):
+            for slot, match in zip(slots, options):
+                apply(slot, match)
+                remaining.remove(slot)
+                cards.remove(match)
+
+
+_page_cache = {}
 
 
 async def tournament_cards(client, rows):
@@ -129,17 +160,34 @@ async def tournament_cards(client, rows):
         if (row["status"] != "done" and page.startswith("/deadlock/")
                 and -43200 <= now-row["start"] <= 21600):
             groups.setdefault(page, []).append(row)
-    for page, group in sorted(groups.items(), key=lambda p:min(abs(now-r["start"]) for r in p[1]))[:3]:
+    for page in list(_page_cache):
+        if now-_page_cache[page][0] > 300:
+            del _page_cache[page]
+    targets = sorted(groups, key=lambda page:min(abs(now-r["start"]) for r in groups[page]))
+    fetched = 0
+    for page in targets:
+        group = groups[page]
         if not any("TBD" in r["teams"] or not r.get("links") for r in group):
             continue
         try:
+            if fetched >= 3:
+                if page in _page_cache:
+                    reconcile(group, _page_cache[page][1])
+                continue
+            fetched += 1
             await asyncio.sleep(2)
             res = await client.get(API, params={"action":"parse","page":unquote(page[10:]),
                 "prop":"text","format":"json"}, headers=HEADERS, timeout=10)
             res.raise_for_status()
-            reconcile(group, res.json()["parse"]["text"]["*"])
+            html = res.json()["parse"]["text"]["*"]
+            if "match-ticker-card" not in html:
+                raise ValueError("No tournament cards")
+            reconcile(group, html)
+            _page_cache[page] = (now, html)
         except Exception as exc:
             log.warning("Tournament cards unavailable: %s", exc)
+            if page in _page_cache:
+                reconcile(group, _page_cache[page][1])
 
 
 async def collect(client):

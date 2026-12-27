@@ -86,3 +86,46 @@ class Broadcast(unittest.IsolatedAsyncioTestCase):
         row["map"]={"picks":[["hero2"],[]]}
         self.assertIsNone(identify(row,sides,names))
         self.assertIsNone(identify({},sides,names))
+
+
+class TournamentCards(unittest.IsolatedAsyncioTestCase):
+    @staticmethod
+    def slot(start=10000):
+        return dict(start=start, teams=["TBD","TBD"], detail="Bo3", status="next",
+                    event="Example Cup", page="https://liquipedia.net/deadlock/Example")
+
+    @staticmethod
+    def card(a,b,start=10000):
+        return f"""<div class="match-ticker-card" data-match-timestamp="{start}">
+        <div class="match-ticker-card__header-info">Bo3</div>
+        <div class="match-ticker-card__opponent"><span class="team-name">{a}</span></div>
+        <div class="match-ticker-card__opponent"><span class="team-name">{b}</span></div>
+        </div><a href="https://www.twitch.tv/example_cup"></a>"""
+
+    def test_shift_and_ambiguity(self):
+        from backend.esports import reconcile
+        row=self.slot()
+        html=self.card("Red","Blue",11200)
+        reconcile([row],html+self.card("Black","Gold",11300))
+        self.assertEqual(row["teams"],["TBD","TBD"])
+        reconcile([row],html)
+        self.assertEqual(row["teams"],["Red","Blue"])
+        self.assertEqual(row["start"],11200)
+        self.assertEqual(row["links"],["https://www.twitch.tv/example_cup"])
+
+    def test_parallel(self):
+        from backend.esports import reconcile
+        rows=[self.slot(),self.slot()]
+        reconcile(rows,self.card("Red","Blue")+self.card("Black","Gold"))
+        self.assertEqual([r["teams"] for r in rows],[["Red","Blue"],["Black","Gold"]])
+
+    async def test_short_outage(self):
+        from backend.esports import tournament_cards
+        from unittest.mock import patch, AsyncMock
+        client=AsyncMock()
+        client.get.side_effect=TimeoutError()
+        row=self.slot()
+        cache={"/deadlock/Example":(9970,self.card("Red","Blue"))}
+        with patch("backend.esports._page_cache",cache), patch("backend.esports.time.time",return_value=10000), patch("backend.esports.asyncio.sleep",AsyncMock()):
+            await tournament_cards(client,[row])
+        self.assertEqual(row["teams"],["Red","Blue"])
