@@ -68,7 +68,86 @@ def rating(points, won):
     return points + STEP if won else max(points // 1000 * 1000, points - STEP)
 
 
+SEARCH_TTL = 45000
+MAX_GAP = 500
+
+
+def searching(player, now):
+    return player.get('search', {}).get('until', 0) > now
+
+
+async def resolve(sender, recipient, src, dst, nonce, now, fight):
+    if any(now < p.get('busy', 0) for p in (sender, recipient)):
+        return 'busy'
+    # Rate at most three matches per pair in a rolling day, regardless of initiator.
+    recent = [at for at in sender.get('pairs', {}).get(f'u{dst}', []) if at > now-86400000]
+    if len(recent) >= 3:
+        return 'limit'
+    battle = await fight(src, dst)
+    winner = battle['winner']
+    battle.update(arena=secrets.randbelow(3), heroes=[fighter(src, sender), fighter(dst, recipient)], id=nonce, players=[src,dst], at=now,
+                  before=[], after=[])
+    for i, player in enumerate((sender, recipient)):
+        prev = player.get('mmr', 0)
+        points = rating(prev, i == winner)
+        battle['before'].append(prev)
+        battle['after'].append(points)
+        counter = 'wins' if i == winner else 'losses'
+        pairs = {k:v for k,v in player.get('pairs', {}).items() if v and v[-1] > now-86400000}
+        pairs[f'u{battle["players"][1-i]}'] = recent + [now]
+        player[counter] = player.get(counter, 0) + 1
+        player.update(mmr=points, last=battle, busy=now+max(15000, 2000+910*len(battle["hits"])), pairs=pairs)
+    return 'fought'
+
+
+async def matchmaking(arena, actor, action, nonce, now, fight):
+    if not 0 < actor < 2**32:
+        return 'invalid'
+    key = f'u{actor}'
+    me = arena.get(key, {})
+    ticket = me.get('search', {})
+    if action in ('leave', 'renew'):
+        if ticket.get('id') != nonce or not searching(me, now):
+            return 'closed'
+        if action == 'leave':
+            del me['search']
+            return 'left'
+    elif searching(me, now):
+        return 'searching'
+    elif me.get('lastTicket') == nonce:
+        return 'closed'
+    if me.get('busy', 0) > now:
+        return 'busy'
+    if me.get('out', {}).get('until', 0) > now:
+        return 'pending'
+    candidates = []
+    for rival, player in arena.items():
+        if rival == key or not re.fullmatch(r'u[1-9][0-9]*', rival) or not searching(player, now):
+            continue
+        if player.get('busy', 0) > now or player.get('out', {}).get('until', 0) > now:
+            continue
+        gap = abs(me.get('mmr', 0) - player.get('mmr', 0))
+        recent = me.get('pairs', {}).get(rival, [])
+        if gap <= MAX_GAP and sum(at > now-86400000 for at in recent) < 3:
+            candidates.append((gap, player['search']['since'], rival))
+    me['lastTicket'] = nonce
+    arena[key] = me
+    if not candidates:
+        since = ticket['since'] if action == 'renew' else now
+        me['search'] = dict(id=nonce, since=since, until=now+SEARCH_TTL)
+        return 'queued'
+    rival = min(candidates)[2]
+    opponent = arena[rival]
+    result = await resolve(opponent, me, int(rival[1:]), actor, secrets.token_hex(16), now, fight)
+    if result == 'fought':
+        for player in (me, opponent):
+            player.pop('search', None)
+    return result
+
+
 async def transition(arena, actor, other, action, nonce, now, fight):
+    if action in ('join', 'leave', 'renew'):
+        return await matchmaking(arena, actor, action, nonce, now, fight)
     if action == 'select':
         if not 0 < actor < 2**32 or other not in ROSTER:
             return 'invalid'
@@ -79,6 +158,8 @@ async def transition(arena, actor, other, action, nonce, now, fight):
     a, b = f'u{actor}', f'u{other}'
     me, them = arena.get(a, {}), arena.get(b, {})
     if action == 'send':
+        if searching(me, now):
+            return 'searching'
         recent = me.get('pairs', {}).get(b, [])
         if sum(at > now-86400000 for at in recent) >= 3:
             return 'limit'
@@ -104,26 +185,11 @@ async def transition(arena, actor, other, action, nonce, now, fight):
             or recipient.get('in', {}).get(f'u{src}') != invite):
         return 'expired'
     if action == 'accept':
-        if any(now < p.get('busy', 0) for p in (sender, recipient)):
-            return 'busy'
-        # Rate at most three matches per pair in a rolling day, regardless of initiator.
-        recent = [at for at in sender.get('pairs', {}).get(f'u{dst}', []) if at > now-86400000]
-        if len(recent) >= 3:
-            return 'limit'
-        battle = await fight(src, dst)
-        winner = battle['winner']
-        battle.update(arena=secrets.randbelow(3), heroes=[fighter(src, sender), fighter(dst, recipient)], id=nonce, players=[src,dst], at=now,
-                      before=[], after=[])
-        for i, player in enumerate((sender, recipient)):
-            prev = player.get('mmr', 0)
-            points = rating(prev, i == winner)
-            battle['before'].append(prev)
-            battle['after'].append(points)
-            counter = 'wins' if i == winner else 'losses'
-            pairs = {k:v for k,v in player.get('pairs', {}).items() if v and v[-1] > now-86400000}
-            pairs[f'u{battle["players"][1-i]}'] = recent + [now]
-            player[counter] = player.get(counter, 0) + 1
-            player.update(mmr=points, last=battle, busy=now+max(15000, 2000+910*len(battle["hits"])), pairs=pairs)
+        if any(searching(p, now) for p in (sender, recipient)):
+            return 'searching'
+        result = await resolve(sender, recipient, src, dst, nonce, now, fight)
+        if result != 'fought':
+            return result
     elif action == 'decline':
         sender['declined'] = nonce
     elif action != 'cancel':
@@ -134,7 +200,7 @@ async def transition(arena, actor, other, action, nonce, now, fight):
 
 
 async def receive(site, client, query, catalog):
-    match = re.fullmatch(r'state=([a-f0-9]{64})&duel=(select|send|accept|decline|cancel)&other=([1-9][0-9]{0,9})&id=([a-f0-9]{32})&request=([a-f0-9]{32})', query)
+    match = re.fullmatch(r'state=([a-f0-9]{64})&duel=(join|renew|leave|select|send|accept|decline|cancel)&other=([1-9][0-9]{0,9})&id=([a-f0-9]{32})&request=([a-f0-9]{32})', query)
     if not match:
         return
     secret, action, other, nonce, request = match.groups()
@@ -163,9 +229,9 @@ async def receive(site, client, query, catalog):
         arena = res.json() or {}
         now = int(time.time()*1000)
         status = await transition(arena, actor, int(other), action, nonce, now, fight)
-        if status not in ('sent','fought','cancelled','declined','selected'):
+        if status not in ('sent','fought','cancelled','declined','selected','queued','left'):
             break
-        # Both ratings and consumption of the invitation are a single conditional commit.
+        # Both ratings and consumption of the invitation or tickets are a single conditional commit.
         saved = await client.put(url, headers={**headers, 'if-match':res.headers['etag']},
                                  json=arena, timeout=10)
         if saved.status_code != 412:

@@ -8,6 +8,8 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const fmt=n=>Number(n.toFixed(2)).toLocaleString('ru');
 const names=new Map();
 const responses={
+  queued:'Ищем соперника…',left:'Поиск отменён.',closed:'Поиск уже завершён.',
+  searching:'Один из игроков уже в поиске матча.',
   selected:'Герой выбран.',sent:'Вызов отправлен. У соперника пять минут на ответ.',declined:'Вызов отклонён.',
   cancelled:'Вызов отменён.',expired:'Этот вызов уже закрыт.',pending:'У тебя уже есть исходящий вызов.',
   limit:'Эта пара уже сыграла три боя за последние 24 часа.',busy:'Дождись завершения предыдущего боя.',
@@ -81,6 +83,10 @@ async function replay(battle,me){
 export async function showDuels(profile,items){
   const gen=++generation;
   clearInterval(interval);
+  const panel=$('match-search'),toggle=$('match-toggle'),state=$('match-state');
+  panel.hidden=true;
+  let ticket=null;
+  toggle.disabled=true;
   $('fighter-choice').hidden=true;
   $('hero-picker').close();
   if(dialog.open)dialog.close();
@@ -101,6 +107,7 @@ export async function showDuels(profile,items){
   box.innerHTML=`<div class="duel-row"><b id="rating"></b><span id="duel-launch"></span></div>
     <div id="duel-notice" role="status"></div><div id="duel-inbox"></div>
     <details><summary>Правила дуэлей</summary>
+      <p>Поиск матча автоматически запускает рейтинговый бой с игроком в пределах 500 MMR. Оставь профиль открытым. Прямые вызовы доступны отдельно без ограничения разницы рейтинга.</p>
       <p>Оба начинают со 100 HP. При принятии вызова сервер сравнивает экипировку, ранги, связки и контрпредметы. Шанс победы от 1% до 99%. Анимация показывает уже рассчитанный бой.</p>
       <p>Победа +25 MMR, поражение −25 до ближайшей достигнутой тысячи. Старт с нуля. До трёх боёв с одним соперником за скользящие 24 часа. Вызов действует 5 минут.</p>
     </details>`;
@@ -110,6 +117,18 @@ export async function showDuels(profile,items){
   if(gen!==generation)return;
   const editable=me===profile;
   let selected=0;
+  toggle.onclick=()=>submit(ticket?'leave':'join',me,ticket?.id);
+  function paintSearch(self,now){
+    ticket=self.search?.until>now?self.search:null;
+    panel.hidden=!editable&&!ticket;
+    const busy=self.busy>now,invited=self.out?.until>now;
+    toggle.disabled=pending||(!ticket&&(busy||invited));
+    toggle.textContent=ticket?'Отменить поиск':'Поиск матча';
+    panel.classList.toggle('waiting',!!ticket);
+    const rating=self.mmr||0;
+    state.textContent=ticket?'Ищем соперника… '+Math.max(0,rating-500)+'–'+(rating+500)+' MMR':
+      busy?'Бой идёт':invited?'Отправлен прямой вызов':'До 500 MMR разницы';
+  }
   choice.hidden=!all.length;
   choice.disabled=!editable;
   picker.querySelector('button').onclick=()=>picker.close();
@@ -154,7 +173,8 @@ export async function showDuels(profile,items){
     }));
   }
   async function refresh(){
-    if(gen!==generation||refreshing||pending||document.hidden)return;
+    if(gen!==generation||refreshing||pending)return;
+    if(document.hidden&&!ticket)return;
     refreshing=true;
     try{
       const [target,mine]=await Promise.all([read(url(profile)),me&&me!==profile?read(url(me)):null]);
@@ -162,16 +182,22 @@ export async function showDuels(profile,items){
       displayHero(target?.hero);
       const self=(me===profile?target:mine)||{};
       const now=Date.now();
+      if(me)paintSearch(self,now);
+      if(ticket&&ticket.until-now<=25000){
+        submit('renew',me,ticket.id);
+        return;
+      }
+      if(document.hidden){previous='';return}
       const incoming=Object.values(self.in||{}).filter(x=>x.until>now);
       const out=self.out?.until>now?self.out:null;
       const last=self.last;
       $('rating').textContent='PvP · '+(target?.mmr||0)+' MMR　'+(target?.wins||0)+' В / '+(target?.losses||0)+' П';
-      const fingerprint=JSON.stringify([incoming,out,last?.id,self.declined,Math.floor(now/30000)]);
+      const fingerprint=JSON.stringify([ticket?.id,incoming,out,last?.id,self.declined,Math.floor(now/30000)]);
       if(fingerprint===previous)return;
       previous=fingerprint;
       if(lastInvite&&self.declined===lastInvite){notice.textContent='Соперник отклонил вызов.'}
       lastInvite=out?.id;
-      const canChallenge=me&&me!==profile&&!out&&!incoming.some(x=>x.sender===profile);
+      const canChallenge=me&&me!==profile&&!ticket&&!out&&!incoming.some(x=>x.sender===profile);
       $('duel-launch').innerHTML=canChallenge?`<small data-chance="${profile}"></small> `+action('Вызвать на дуэль','send',profile):
         !me?'Войдите через Steam для дуэлей':'';
       const rows=incoming.map(x=>`<div class="duel-row">${player(x.sender)}<small data-chance="${x.sender}"></small>
@@ -189,7 +215,7 @@ export async function showDuels(profile,items){
       }
       $('duel-inbox').innerHTML=rows.join('');
       portraits(box);preview().catch(()=>{});
-    }catch{if(gen===generation)notice.textContent='Рейтинг недоступен. Повторяем подключение…'}
+    }catch{if(gen===generation){notice.textContent='Рейтинг недоступен. Повторяем подключение…';state.textContent='Проверяем связь…'}}
     finally{refreshing=false}
   }
   box.onclick=async e=>{
@@ -201,22 +227,30 @@ export async function showDuels(profile,items){
   };
   async function submit(duel,other,id){
     if(pending||gen!==generation||!me)return;
-    pending=true;choice.disabled=true;
+    pending=true;choice.disabled=true;toggle.disabled=true;
+    const queueAction=['join','leave','renew'].includes(duel);
+    if(duel==='join')state.textContent='Запускаем поиск…';
+    if(duel==='leave')state.textContent='Отменяем поиск…';
     box.querySelectorAll('button').forEach(b=>b.disabled=true);
-    notice.textContent='Подтверждаем…';
+    if(duel!=='renew')notice.textContent='Подтверждаем…';
     try{
       const request=token();
       const query=new URLSearchParams({state:secret,duel,other,id:id||token(),request});
-      const res=await fetch(db+'/steamLogin/inbox/'+request[0]+'.json',{method:'PUT',body:JSON.stringify(query.toString()),signal:AbortSignal.timeout(9000)});
-      if(!res.ok)throw Error();
+      // A simultaneous click can occupy the same write-once inbox slot.
+      const slots=[...new Set(request.slice(0,4))];
+      for(const slot of slots){
+        const res=await fetch(db+'/steamLogin/inbox/'+slot+'.json',{method:'PUT',body:JSON.stringify(query.toString()),signal:AbortSignal.timeout(9000)});
+        if(res.ok)break;
+        if(![401,403].includes(res.status)||slot===slots.at(-1))throw Error();
+      }
       for(let i=0;i<20;i++){
         await wait(1000);
         if(gen!==generation)return;
         const answer=await read(db+'/steamLogin/verified/'+key+'/duelAnswer.json');
-        if(answer?.request===request){notice.textContent=responses[answer.status]||'Действие недоступно.';return}
+        if(answer?.request===request){notice.textContent=answer.status==='queued'?'':responses[answer.status]||'Действие недоступно.';return}
       }
       throw Error();
-    }catch{notice.textContent='Не удалось подтвердить действие. Проверь статус вызова.'}
+    }catch{if(gen===generation)notice.textContent=queueAction?'Проверяем состояние поиска…':'Не удалось подтвердить действие. Проверь статус вызова.'}
     finally{pending=false;previous='';if(gen===generation){choice.disabled=!editable;box.querySelectorAll('button').forEach(b=>b.disabled=false);refresh()}}
   };
   interval=setInterval(refresh,me?5000:30000);

@@ -130,7 +130,7 @@
 .rank-mark{position:absolute;right:1px;bottom:1px;padding:1px 4px;border-radius:4px;background:#141812ed;color:#ffe399;font:bold 12px Georgia;pointer-events:none}
 #winter .w-card i{background:#141812ed;border-radius:4px;padding:2px 4px}
 </style>
-<link rel="stylesheet" href="duels.css?v=3">
+<link rel="stylesheet" href="duels.css?v=4">
 </head>
 <body>
   <header class="masthead">
@@ -170,6 +170,10 @@
       <aside id="inventory" hidden aria-label="Инвентарь профиля"></aside>
     </div>
     <div class="actions">
+      <div id="match-search" hidden>
+        <button type="button" class="btn" id="match-toggle" disabled>Поиск матча</button>
+        <small id="match-state" role="status">До 500 MMR разницы</small>
+      </div>
       <button class="btn" id="signin">Войти через Steam</button>
       <button class="btn" id="logout" hidden>Выйти</button>
     </div>
@@ -678,7 +682,7 @@ function sync(){
   const current=el('account').textContent.match(/^SteamID (765\d{14})$/);
   if(current){
     const uid=Number(BigInt(current[1])-76561197960265728n);
-    import('./duels.js?v=9').then(m=>m.showDuels(uid,items)).catch(()=>{
+    import('./duels.js?v=10').then(m=>m.showDuels(uid,items)).catch(()=>{
       el('duels').hidden=false;el('duels').textContent='Дуэли временно недоступны.';
     });
   }
