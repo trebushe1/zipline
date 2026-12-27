@@ -23,13 +23,13 @@ async function init(){
     <div id="pat-bonus"></div>
     <details id="pat-pack"><summary>Рюкзак патруля</summary><div id="pat-items"></div></details>
     <details><summary>Как получить кейс</summary><small>Пока сайт открыт, каждые 200 душ дают кейс профиля. Первый темп — 1 душа за 10 секунд. Каждый впервые пройденный этаж до десятого ускоряет накопление до 1 души за 9 секунд. Дополнительно каждые 12 секунд идёт независимый розыгрыш кейса. Среднее ожидание — 90 минут минус 5 минут за каждый этаж рекорда до десятого. Таймера гарантии у бонуса нет. Удача влияет только на вещи патруля.</small></details>
-    <details><summary>Правила районов</summary><small>После поражения герой трижды сражается в предыдущей комнате, получает минимум одну вещь и повторяет попытку с полным здоровьем. При автоэкипировке ставит вещи с большим числом бонуса после тренировок. Каждая десятая комната — босс. Боссы и золотые враги всегда дают вещь, обычные — с шансом 12% + удача. Мощь и скорость ускоряют бой, охота вдвое эффективнее против босса. Прогресс и рюкзак сохраняются в Steam-профиле Zipline. Предметы основного инвентаря не влияют на патруль. В рюкзаке остаются 12 самых сильных запасных вещей. После босса автоматически выбираются темп и улица. Их можно поменять до следующего босса. За каждые 5 этажей перерождение даёт +5 к мощи навсегда. Все вещи, души и кейсы сохраняются.</small></details></section>`;
+    <details><summary>Правила районов</summary><small>Каждый этаж начинается с полным здоровьем. Между комнатами одного этажа урон сохраняется. Амулет лечит от фактического урона, максимум 30%. Новая экипировка действует со следующего боя. После гибели герой возрождается с полным здоровьем и трижды сражается в предыдущей комнате, получает минимум одну вещь и повторяет попытку с полным здоровьем. При автоэкипировке ставит вещи с большим числом бонуса после тренировок. Каждая десятая комната — босс. Боссы и золотые враги всегда дают вещь, обычные — с шансом 12% + удача. Мощь и скорость ускоряют бой, охота вдвое эффективнее против босса. Прогресс и рюкзак сохраняются в Steam-профиле Zipline. Предметы основного инвентаря не влияют на патруль. В рюкзаке остаются 12 самых сильных запасных вещей. После босса автоматически выбираются темп и улица. Их можно поменять до следующего босса. За каждые 5 этажей перерождение даёт +5 к мощи навсегда. Все вещи, души и кейсы сохраняются.</small></details></section>`;
   const get=q=>bar.querySelector(q),run=get('#patrol-run'),fold=get('#patrol-fold'),panel=get('section'),message=get('small');
   let state={},row,art,heroId,pending=false,frame=0,stamp=0,timer;
   const slots=['Клинок','Броня','Сапоги','Амулет'];
   const stats=['мощь','охота','скорость','удача'];
   const rarity=['Обычное','Редкое','Эпическое','Легендарное'];
-  const itemText=i=>slots[Number(i.slot[1])]+' · '+stats[i.stat]+' +'+i.value;
+  const itemText=i=>slots[Number(i.slot[1])]+' · '+stats[i.stat]+' +'+i.value+(i.slot==='s3'?' · вампиризм '+Math.min(30,5+i.value)+'%':'');
   const actionButton=(a,id,label,selected=false)=>
     `<button data-action="${a}" data-id="${id}" aria-pressed="${selected}">${label}</button>`;
   function inventory(s){
@@ -47,7 +47,7 @@ async function init(){
       return item?`<div class="quality q${item.rarity}">${itemText(item)}</div>`:`<div class="quality">${name} · пусто</div>`;
     }).join('');
     const pack=`${actionButton(s.auto===false?'auto':'manual',0,'Автоэкипировка · '+(s.auto===false?'выкл':'вкл'),s.auto!==false)}
-      <small>Здоровье ${s.fight?.hp||100} · Урон ${s.fight?.attack||24} · Поражения ${s.deaths||0}</small><small>Рекорд · ${s.record||0} эт. · Бонусный кейс в среднем за ${90-5*Math.min(10,s.record||0)} мин</small><small>Надето · удача +${s.luck||0}% · мощь перерождений +${5*(s.prestige||0)}</small>
+      <small>HP <span id="pat-hp">${s.fight?.hp||100}/${s.fight?.maximum||100}</span> · Вампиризм ${s.fight?.drain||0}% · Урон ${s.fight?.attack||24} · Поражения ${s.deaths||0}</small><small>Рекорд · ${s.record||0} эт. · Бонусный кейс в среднем за ${90-5*Math.min(10,s.record||0)} мин</small><small>Надето · удача +${s.luck||0}% · мощь перерождений +${5*(s.prestige||0)}</small>
       ${items}<small>Запас · ${bag.length}/12</small>`+bag.map(i=>
       `<div class="pat-line quality q${i.rarity}"><span>${rarity[i.rarity]}<br>${itemText(i)}</span>${actionButton('equip',i.id,'Надеть')}</div>`).join('')+
       (floor>=5?actionButton('reset',s.choice,'Перерождение · +'+5*Math.floor(floor/5)+' к мощи'):'<small>Перерождение откроется после 5-го этажа.</small>');
@@ -68,6 +68,8 @@ async function init(){
     if(!art||panel.hidden||document.hidden)return;
     const elapsed=state.active?Math.max(0,performance.now()-stamp):0;
     const label=art.draw(state,((state.progress||0)+elapsed)/(state.period||12000));
+    const hp=get('#pat-hp'), value=art.hp+'/'+art.maximum;
+    if(hp&&hp.textContent!==value)hp.textContent=value;
     const foe=get('#patrol-foe');
     if(foe.textContent!==label)foe.textContent=label;
     if(state.active)frame=requestAnimationFrame(paint);
@@ -82,7 +84,7 @@ async function init(){
     if(panel.hidden){cancelAnimationFrame(frame);return}
     const chosen=(await read(db+'/live/duels/u'+id+'/hero.json').catch(()=>null));
     if(!art||chosen!==heroId){
-      art=await (await import('./patrol-art.js?v=4')).scene(get('canvas'),id,chosen);
+      art=await (await import('./patrol-art.js?v=5')).scene(get('canvas'),id,chosen);
       heroId=chosen;get('#patrol-hero').textContent=art.name;
     }
     cancelAnimationFrame(frame);paint();

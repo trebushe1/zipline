@@ -58,7 +58,7 @@ export async function scene(canvas,id,chosen){
     const remaining=state.farm||0;
     const training=carry?(remaining>1||state.fight?.won===false):remaining>0;
     const n=Math.max(0,(state.rooms||0)+(carry&&!remaining&&!training?1:0)-(training?1:0));
-    const time=still?4:Math.min(12*(f-carry),carry?9:12);
+    const time=still?4:Math.min(12*(f-carry),carry?4:12);
     if(n!==previous||this.seed!==state.seed||training!==this.training){
       this.seed=state.seed;previous=n;this.training=training;
       this.mob=training?monster(n%6,0):monster(n,state.seed);
@@ -78,15 +78,23 @@ export async function scene(canvas,id,chosen){
     const recoil=attack&&counter?Math.max(0,1-Math.abs(step-.52)*3):0;
     const blows=Math.min(total,Math.floor(beat+.48));
     const hits=Math.ceil(blows/2);
-    const hp=Math.max(0,fight.hp-Math.floor(blows/2)*fight.damage);
+    const old=state.fight;
+    const maximum=carry?(old?.maximum||100):(fight.maximum||fight.hp);
+    const hp=carry?(old?.won&&(state.farm||state.next!=='boss')?old.health?.at(-1)??old.hp:maximum):
+      fight.health?.[blows]??Math.max(0,fight.hp-Math.floor(blows/2)*fight.damage);
+    const heal=!carry&&blows>0?hp-(fight.health?.[blows-1]??hp):0;
+    this.hp=hp;this.maximum=maximum;
     const foeHP=Math.max(0,fight.foe-hits*fight.attack);
     const fallen=hp===0;
     const end=4+6.7*(1-.48/total);
     const x=136+Math.round(54*pulse-6*recoil);
     const mx=Math.round(235+60*(4-path)+pulse*6-recoil*68);
     box(x-21,123,42,3,'#09091699');
-    box(x-28,19,56,7,'#10131c');box(x-27,20,Math.ceil(54*hp/fight.hp),5,'#7ae2c1');
+    box(x-28,19,56,7,'#10131c');box(x-27,20,Math.ceil(54*hp/maximum),5,'#7ae2c1');
     ctx.fillStyle='#fffae5';ctx.font='bold 11px monospace';ctx.fillText(hp+' HP',x-20,15);
+    if(heal>0&&beat-blows<.4){
+      ctx.fillStyle='#92ffbc';ctx.fillText('+'+heal,x+32,20);
+    }
     ctx.save();ctx.translate(x,122-Math.round(Math.abs(Math.sin(phase))*3*moving));ctx.scale(.72,.72);
     if(actor.sheet&&fallen)paintPose(ctx,actor.sheet,12+Math.min(3,Math.floor((time-end)*4)));
     else if(actor.sheet&&counter&&attack)paintPose(ctx,actor.sheet,8+Math.min(3,Math.floor(step*4)));

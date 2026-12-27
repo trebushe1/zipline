@@ -48,6 +48,8 @@ def victory(s, draw):
         # Keep the strongest spares when unattended.
         s['bag'] = sorted(bag+[item],key=lambda x:-x['value'])[:12]
     if kind == 'boss':
+        s.pop('health',None)
+        s['drainFraction']=0
         s['record'] = max(s.get('record',0), floor)
         s['choice'] = s['kills']
         s['buff'] = 0
@@ -59,7 +61,9 @@ def fight(s, boost):
     level=sum(i['value'] for i in gear.values())
     room=max(1,s['rooms']+(0 if s.get('farm') else 1))
     boss=s['next']=='boss'
-    hp=100+level//2+gear.get('s1',{}).get('value',0)
+    maximum=100+level//2+gear.get('s1',{}).get('value',0)
+    hp=min(maximum,s.get('health',maximum))
+    drain=min(30,5+gear['s3']['value']) if 's3' in gear else 0
     attack=24+level//3+boost//2
     foe=60+4*room+(18 if boss else 0)
     damage=19+room//2+(4 if boss else 0)
@@ -68,16 +72,36 @@ def fight(s, boost):
     if s.get('farm'):
         # The previous room is a safe training encounter, never another boss reward.
         foe=min(foe,attack*4)
-        damage=min(damage,max(1,hp//5))
-    turns=min((foe+attack-1)//attack,(hp+damage-1)//damage)
-    return dict(hp=hp,attack=attack,foe=foe,damage=damage,turns=turns,won=turns*attack>=foe)
+        damage=min(damage,max(1,maximum//30))
+    remaining=foe
+    health=[hp]
+    fraction=s.get('drainFraction',0)
+    while remaining>0 and hp>0:
+        dealt=min(attack,remaining)
+        remaining-=dealt
+        heal,fraction=divmod(fraction+dealt*drain,100)
+        hp=min(maximum,hp+heal)
+        if hp==maximum:
+            fraction=0
+        health.append(hp)
+        if remaining:
+            hp=max(0,hp-damage)
+            health.append(hp)
+    return dict(hp=health[0],maximum=maximum,attack=attack,foe=foe,damage=damage,
+                turns=len(health)//2,won=not remaining,drain=drain,
+                health=health,fraction=fraction)
 
 
 def finish(s,draw):
-    if not s.get('fight',{}).get('won',True):
+    battle=s['fight']
+    if not battle['won']:
+        s.pop('health',None)
+        s['drainFraction']=0
         s['deaths']=s.get('deaths',0)+1
         s['farm']=3
         return
+    s['health']=battle['health'][-1]
+    s['drainFraction']=battle['fraction']
     training=s.get('farm',0)
     victory(s,draw)
     if training:
@@ -100,6 +124,7 @@ def pace(s):
     boost = (stats[0]+stats[1]*(2 if boss else 1)+stats[2]+s.get('prestige',0)*5)
     boost += (15,45 if boss else 0,0)[s['buff']] if 'buff' in s else 0
     s['fight']=fight(s,boost)
+    s['health']=s['fight']['hp']
     if s.get('farm'):
         return 8000
     base = 12000
@@ -132,6 +157,8 @@ def manage(s, action, serial):
             return False
         s['prestige']=s.get('prestige',0)+s['rooms']//50
         s.update(rooms=0,progress=0,risk=False,farm=0)
+        s.pop('health',None)
+        s['drainFraction']=0
         s.pop('choice',None)
         s.pop('buff',None)
     return True
@@ -160,8 +187,9 @@ def advance(row, action, serial, now, roll, draw=secrets.randbelow):
         state.setdefault('rooms',0)
         elapsed = max(0, now-state.get('at',now)) if state.get('active') else 0
         remaining = elapsed if elapsed <= LEASE else 0
-        # Rebase legacy in-flight encounters without changing elapsed room fraction.
-        period = pace(state)
+        # Lock an encounter once underway, so swapping gear cannot rewrite earlier hits.
+        ongoing = state['progress'] and 'health' in state.get('fight',{})
+        period = state['period'] if ongoing else pace(state)
         state['progress'] = state['progress'] * period // state.get('period',12000)
         while remaining:
             step = min(remaining, period-state['progress'])
@@ -174,7 +202,7 @@ def advance(row, action, serial, now, roll, draw=secrets.randbelow):
                 period = pace(state)
         if not manage(state,action,serial):
             return row
-        new_period = pace(state)
+        new_period = period if state['progress'] else pace(state)
         state['progress'] = state['progress'] * new_period // period
         active = action=='start' or (action!='stop' and state.get('active',False))
         state.update(at=now, active=active, period=new_period)

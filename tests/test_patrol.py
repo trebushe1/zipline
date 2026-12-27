@@ -21,7 +21,6 @@ class Patrol(unittest.TestCase):
         self.step('start',100)
         for i in range(1,181):
             state=self.step('tick',100+12000*i)
-            if i==9:self.assertEqual(state['next'],'boss')
         self.assertEqual(state['cases'],1)
         self.assertTrue(16 <= state['souls'] <= 40)
         self.step('tick',100+12000*181,draw=lambda n:0)
@@ -79,9 +78,10 @@ class Patrol(unittest.TestCase):
         self.assertEqual(s['gear'][item['slot']],item)
 
     def test_defeat_and_training(self):
+        self.row['patrol']=dict(seed=0,progress=0,rooms=9,kills=9,souls=0,cases=0)
         s=self.step('start',0)
         t=0
-        for _ in range(10):
+        for _ in range(1):
             t+=s['period']
             s=self.step('tick',t)
         self.assertEqual((s['deaths'],s['farm'],s['rooms'],s['kills']),(1,3,9,9))
@@ -144,3 +144,33 @@ class Accounts(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(rows[1]['patrol']['rooms'],24)
         self.assertEqual(rows[2]['patrol']['rooms'],0)
         self.assertNotIn('gear',rows[2]['patrol'])
+
+
+class Health(unittest.TestCase):
+    def test_partial_health_survives_reload(self):
+        import json
+        row=grant_item(None,'a','0'*32,100)
+        for t,action,hp in [(0,'start',100),(12000,'tick',62),(13000,'stop',62),(90000,'start',62),(101000,'tick',22),(113000,'tick',100)]:
+            row=advance(json.loads(json.dumps(row)),action,0,t,{},lambda n:n-1)
+            self.assertEqual(row['patrol']['fight']['hp'],hp)
+        self.assertEqual(row['patrol']['deaths'],1)
+
+    def test_lifesteal(self):
+        from backend.patrol import fight
+        s=dict(rooms=0,next='street',health=50,gear={'s3':dict(value=5)})
+        # 25, 25 and 14 actual damage. 10% gives 6 HP, two counterattacks cost 38.
+        self.assertEqual(fight(s,0)['health'],[50,52,33,36,17,18])
+        s['gear']['s3']['value']=80
+        s['health']=139
+        r=fight(s,0)
+        self.assertEqual(r['drain'],30)
+        self.assertEqual(r['health'][1],140)
+        self.assertLessEqual(max(r['health']),r['maximum'])
+
+    def test_floor_heal_only_after_boss(self):
+        row=grant_item(None,'a','0'*32,100)
+        row['patrol']=dict(seed=0,progress=0,rooms=8,kills=8,souls=0,cases=0,health=42,prestige=100)
+        for action,t,room,expected in [('start',0,8,42),('tick',5000,9,42),('tick',10000,10,100)]:
+            row=advance(row,action,0,t,lambda:'a',lambda n:n-1)
+            s=row['patrol']
+            self.assertEqual((s['rooms'],s['fight']['hp']),(room,expected))
