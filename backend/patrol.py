@@ -5,7 +5,7 @@ import secrets
 import time
 from .reward_stack import grant_item
 
-PRICE = 300
+PRICE = 500
 LEASE = 45000
 
 

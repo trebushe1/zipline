@@ -19,7 +19,7 @@ class Patrol(unittest.TestCase):
         self.assertEqual(self.step('start',1030000)['period'],12000)
     def test_awards(self):
         self.step('start',100)
-        self.row['patrol']['souls']=100
+        self.row['patrol']['souls']=300
         for i in range(1,181):
             state=self.step('tick',100+12000*i)
         self.assertEqual(state['cases'],1)
@@ -50,7 +50,7 @@ class Patrol(unittest.TestCase):
 
     def test_economy_bounds(self):
         from backend.patrol import pay
-        for record,period in [(0,3000000),(10,2700000),(100,2700000)]:
+        for record,period in [(0,5000000),(10,4500000),(100,4500000)]:
             s=dict(record=record,souls=0,cases=0,kills=0)
             pay(s,period-1,lambda n:1)
             self.assertEqual(s['cases'],0)
@@ -208,7 +208,7 @@ class Loot(unittest.TestCase):
     def test_salvage(self):
         for grade,value in enumerate((10,25,50,80)):
             items=[dict(id=i,slot='s1',stat=1,value=4,rarity=grade) for i in (1,2,3)]
-            s=dict(rooms=1,kills=3,seed=1,gear={'s1':items[0]},bag=items[1:],souls=299,cases=0,progress=0)
+            s=dict(rooms=1,kills=3,seed=1,gear={'s1':items[0]},bag=items[1:],souls=499,cases=0,progress=0)
             row=dict(item='starter',patrol=s)
             updated=advance(row,'salvage',2,100,lambda:'a')
             p=updated['patrol']
@@ -223,3 +223,13 @@ class Loot(unittest.TestCase):
             sold=advance(swapped,'salvage',1,105,lambda:'a')
             self.assertEqual(sold['patrol']['souls'],2*value-1)
             self.assertEqual(final['item'],'starter')
+
+    def test_existing_balance_crosses_old_price_without_extra_case(self):
+        from backend.patrol import pay
+        s=dict(souls=299,cases=2,kills=0)
+        pay(s,10000,lambda n:1)
+        self.assertEqual((s['souls'],s['cases']),(300,2))
+        pay(s,1990000,lambda n:1)
+        self.assertEqual((s['souls'],s['cases']),(499,2))
+        pay(s,10000,lambda n:1)
+        self.assertEqual((s['souls'],s['cases']),(0,3))

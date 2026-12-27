@@ -16,13 +16,13 @@ async function init(){
   bar.innerHTML=`<button id="patrol-fold" aria-expanded="false"><span>✦ Патруль</span><span id="patrol-mini">＋</span></button>
     <section hidden><canvas width="384" height="144"></canvas>
     <div class="pat-line"><span id="patrol-hero"></span><span id="patrol-foe"></span></div>
-    <progress max="300" value="0" aria-label="Души до кейса"></progress>
+    <progress max="500" value="0" aria-label="Души до кейса"></progress>
     <small role="status"></small>
     <div class="pat-line"><button id="patrol-run">Начать патруль</button><a href="profile.html#winter">К кейсу ↗</a></div>
     <div id="pat-room" class="pat-line"></div>
     <div id="pat-bonus"></div>
     <details id="pat-pack"><summary>Рюкзак патруля</summary><div id="pat-items"></div></details>
-    <details><summary>Как получить кейс</summary><small>Пока сайт открыт, каждые 300 душ дают кейс профиля. Первый темп — 1 душа за 10 секунд. Каждый впервые пройденный этаж до десятого ускоряет накопление до 1 души за 9 секунд. Дополнительно каждые 12 секунд идёт независимый розыгрыш кейса. Среднее ожидание — 90 минут минус 5 минут за каждый этаж рекорда до десятого. Таймера гарантии у бонуса нет. Удача влияет только на вещи патруля.</small></details>
+    <details><summary>Как получить кейс</summary><small>Пока сайт открыт, каждые 500 душ дают кейс профиля. Первый темп — 1 душа за 10 секунд. Каждый впервые пройденный этаж до десятого ускоряет накопление до 1 души за 9 секунд. Дополнительно каждые 12 секунд идёт независимый розыгрыш кейса. Среднее ожидание — 90 минут минус 5 минут за каждый этаж рекорда до десятого. Таймера гарантии у бонуса нет. Удача влияет только на вещи патруля.</small></details>
     <details><summary>Правила районов</summary><small>Каждый этаж начинается с полным здоровьем. Между комнатами одного этажа урон сохраняется. Амулет лечит от фактического урона, максимум 30%. Новая экипировка действует со следующего боя. После гибели герой возрождается с полным здоровьем и трижды сражается в предыдущей комнате, затем повторяет попытку с оставшимся здоровьем. При автоэкипировке ставит вещи с большим числом бонуса после тренировок. Каждая десятая комната — босс. Гарантированных вещей нет. За победу в комнате или тренировке шанс обычной вещи 1,5%, редкой 0,4%, эпической 0,09%, легендарной 0,01%. Босс умножает шансы на 3, золотой враг — на 4. Каждое очко удачи повышает шансы на 1% от базовых, максимум на 50%. Дубли сохраняются. Распылить можно только вещи в запасе. Распыление уничтожает выбранную вещь и добавляет души к шкале кейса. Мощь и скорость ускоряют бой, охота вдвое эффективнее против босса. Прогресс и рюкзак сохраняются в Steam-профиле Zipline. Предметы основного инвентаря не влияют на патруль. В рюкзаке 12 мест. Когда он заполнен, новые вещи не подбираются. После босса автоматически выбираются темп и улица. Их можно поменять до следующего босса. За каждые 5 этажей перерождение даёт +5 к мощи навсегда. Все вещи, души и кейсы сохраняются.</small></details></section>`;
   const get=q=>bar.querySelector(q),run=get('#patrol-run'),fold=get('#patrol-fold'),panel=get('section'),message=get('small');
   let state={},row,art,heroId,pending=false,frame=0,stamp=0,timer;
@@ -85,9 +85,9 @@ async function init(){
   async function draw(){
     const s=state;
     inventory(s);
-    get('#patrol-mini').textContent=(s.active?'● '+s.souls+'/300 · ':'')+(s.cases?'Кейсы '+s.cases+' ':'')+(panel.hidden?'＋':'−');
+    get('#patrol-mini').textContent=(s.active?'● '+s.souls+'/500 · ':'')+(s.cases?'Кейсы '+s.cases+' ':'')+(panel.hidden?'＋':'−');
     get('progress').value=s.souls||0;
-    message.textContent=row?(s.bonuses&&s.kills-s.drop<=1?'Выпал кейс! · ':'')+(s.souls||0)+' / 300 душ · Кейсы: '+(s.cases||0):'Сначала открой бесплатный стартовый кейс в профиле.';
+    message.textContent=row?(s.bonuses&&s.kills-s.drop<=1?'Выпал кейс! · ':'')+(s.souls||0)+' / 500 душ · Кейсы: '+(s.cases||0):'Сначала открой бесплатный стартовый кейс в профиле.';
     run.hidden=!row;run.textContent=s.active?'Остановить':'Начать патруль';
     if(panel.hidden){cancelAnimationFrame(frame);return}
     const chosen=(await read(db+'/live/duels/u'+id+'/hero.json').catch(()=>null));
