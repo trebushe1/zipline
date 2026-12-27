@@ -5,7 +5,7 @@ import secrets
 import time
 from .reward_stack import grant_item
 
-PRICE = 200
+PRICE = 300
 LEASE = 45000
 
 
@@ -37,8 +37,11 @@ def victory(s, draw):
         s['rooms'] += 1
     floor = (s['rooms']-1)//10+1
     kind = 'training' if s.get('farm') else enemy(s['rooms'], s['seed'])
-    chance = 100 if kind not in ('training','street') or s.get('farm')==1 else 12 + s.get('luck',0)
-    if draw(100) < chance:
+    chance = {'boss':250, 'gold':400}.get(kind,20) + min(50,s.get('luck',0))
+    if kind=='training':
+        s['dryTraining']=s.get('dryTraining',0)+1
+    if draw(1000) < chance or s.get('dryTraining',0)>=20:
+        s['dryTraining']=0
         grade = draw(100)
         rarity = 3 if grade < 2 else 2 if grade < 12 else 1 if grade < 40 else 0
         slot = 's'+str(draw(4))

@@ -19,6 +19,7 @@ class Patrol(unittest.TestCase):
         self.assertEqual(self.step('start',1030000)['period'],12000)
     def test_awards(self):
         self.step('start',100)
+        self.row['patrol']['souls']=100
         for i in range(1,181):
             state=self.step('tick',100+12000*i)
         self.assertEqual(state['cases'],1)
@@ -49,7 +50,7 @@ class Patrol(unittest.TestCase):
 
     def test_economy_bounds(self):
         from backend.patrol import pay
-        for record,period in [(0,2000000),(10,1800000),(100,1800000)]:
+        for record,period in [(0,3000000),(10,2700000),(100,2700000)]:
             s=dict(record=record,souls=0,cases=0,kills=0)
             pay(s,period-1,lambda n:1)
             self.assertEqual(s['cases'],0)
@@ -62,7 +63,7 @@ class Patrol(unittest.TestCase):
         t=100
         for i in range(50):
             t+=s['period']
-            s=self.step('tick',t)
+            s=self.step('tick',t,draw=lambda n:0 if n==1000 else n-1)
             self.assertEqual(s['rooms'],i+1)
         self.assertEqual(s['record'],5)
         self.assertTrue(s['bag'])
@@ -90,7 +91,8 @@ class Patrol(unittest.TestCase):
             t+=s['period']
             s=self.step('tick',t)
             self.assertEqual((s['farm'],s['rooms']),(left,9))
-        self.assertTrue(s['gear'])
+        self.assertNotIn('gear',s)
+        self.assertEqual(s['dryTraining'],3)
         self.assertEqual(s['next'],'boss')
         self.assertEqual(s['kills'],12)
 
@@ -174,3 +176,26 @@ class Health(unittest.TestCase):
             row=advance(row,action,0,t,lambda:'a',lambda n:n-1)
             s=row['patrol']
             self.assertEqual((s['rooms'],s['fight']['hp']),(room,expected))
+
+
+class Loot(unittest.TestCase):
+    def test_exact_rates(self):
+        from backend.patrol import victory
+        for room,seed,expected in [(1,0,20),(10,0,250),(1,46,400)]:
+            for luck in (0,50):
+                drops=0
+                for roll in range(1000):
+                    s=dict(rooms=room-1,kills=0,seed=seed,luck=luck)
+                    victory(s,lambda n:roll if n==1000 else n-1)
+                    drops+=bool(s.get('bag'))
+                self.assertEqual(drops,expected+luck)
+
+    def test_training_safety_net(self):
+        from backend.patrol import victory
+        s=dict(farm=1,rooms=2,kills=0,seed=0)
+        for i in range(19):
+            victory(s,lambda n:n-1)
+            self.assertNotIn('bag',s)
+        victory(s,lambda n:n-1)
+        self.assertEqual(len(s['bag']),1)
+        self.assertEqual(s['dryTraining'],0)

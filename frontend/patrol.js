@@ -16,14 +16,14 @@ async function init(){
   bar.innerHTML=`<button id="patrol-fold" aria-expanded="false"><span>✦ Патруль</span><span id="patrol-mini">＋</span></button>
     <section hidden><canvas width="384" height="144"></canvas>
     <div class="pat-line"><span id="patrol-hero"></span><span id="patrol-foe"></span></div>
-    <progress max="200" value="0" aria-label="Души до кейса"></progress>
+    <progress max="300" value="0" aria-label="Души до кейса"></progress>
     <small role="status"></small>
     <div class="pat-line"><button id="patrol-run">Начать патруль</button><a href="profile.html#winter">К кейсу ↗</a></div>
     <div id="pat-room" class="pat-line"></div>
     <div id="pat-bonus"></div>
     <details id="pat-pack"><summary>Рюкзак патруля</summary><div id="pat-items"></div></details>
-    <details><summary>Как получить кейс</summary><small>Пока сайт открыт, каждые 200 душ дают кейс профиля. Первый темп — 1 душа за 10 секунд. Каждый впервые пройденный этаж до десятого ускоряет накопление до 1 души за 9 секунд. Дополнительно каждые 12 секунд идёт независимый розыгрыш кейса. Среднее ожидание — 90 минут минус 5 минут за каждый этаж рекорда до десятого. Таймера гарантии у бонуса нет. Удача влияет только на вещи патруля.</small></details>
-    <details><summary>Правила районов</summary><small>Каждый этаж начинается с полным здоровьем. Между комнатами одного этажа урон сохраняется. Амулет лечит от фактического урона, максимум 30%. Новая экипировка действует со следующего боя. После гибели герой возрождается с полным здоровьем и трижды сражается в предыдущей комнате, получает минимум одну вещь и повторяет попытку с полным здоровьем. При автоэкипировке ставит вещи с большим числом бонуса после тренировок. Каждая десятая комната — босс. Боссы и золотые враги всегда дают вещь, обычные — с шансом 12% + удача. Мощь и скорость ускоряют бой, охота вдвое эффективнее против босса. Прогресс и рюкзак сохраняются в Steam-профиле Zipline. Предметы основного инвентаря не влияют на патруль. В рюкзаке остаются 12 самых сильных запасных вещей. После босса автоматически выбираются темп и улица. Их можно поменять до следующего босса. За каждые 5 этажей перерождение даёт +5 к мощи навсегда. Все вещи, души и кейсы сохраняются.</small></details></section>`;
+    <details><summary>Как получить кейс</summary><small>Пока сайт открыт, каждые 300 душ дают кейс профиля. Первый темп — 1 душа за 10 секунд. Каждый впервые пройденный этаж до десятого ускоряет накопление до 1 души за 9 секунд. Дополнительно каждые 12 секунд идёт независимый розыгрыш кейса. Среднее ожидание — 90 минут минус 5 минут за каждый этаж рекорда до десятого. Таймера гарантии у бонуса нет. Удача влияет только на вещи патруля.</small></details>
+    <details><summary>Правила районов</summary><small>Каждый этаж начинается с полным здоровьем. Между комнатами одного этажа урон сохраняется. Амулет лечит от фактического урона, максимум 30%. Новая экипировка действует со следующего боя. После гибели герой возрождается с полным здоровьем и трижды сражается в предыдущей комнате, затем повторяет попытку с оставшимся здоровьем. При автоэкипировке ставит вещи с большим числом бонуса после тренировок. Каждая десятая комната — босс. Шанс вещи за победу — 2% в обычной комнате и на тренировке, 25% за босса и 40% за золотого врага. Каждые 10 очков удачи добавляют 1 процентный пункт, максимум 5. Если с последней находки прошло 19 тренировочных побед, на 20-й выпадет вещь. Мощь и скорость ускоряют бой, охота вдвое эффективнее против босса. Прогресс и рюкзак сохраняются в Steam-профиле Zipline. Предметы основного инвентаря не влияют на патруль. В рюкзаке остаются 12 самых сильных запасных вещей. После босса автоматически выбираются темп и улица. Их можно поменять до следующего босса. За каждые 5 этажей перерождение даёт +5 к мощи навсегда. Все вещи, души и кейсы сохраняются.</small></details></section>`;
   const get=q=>bar.querySelector(q),run=get('#patrol-run'),fold=get('#patrol-fold'),panel=get('section'),message=get('small');
   let state={},row,art,heroId,pending=false,frame=0,stamp=0,timer;
   const slots=['Клинок','Броня','Сапоги','Амулет'];
@@ -47,7 +47,7 @@ async function init(){
       return item?`<div class="quality q${item.rarity}">${itemText(item)}</div>`:`<div class="quality">${name} · пусто</div>`;
     }).join('');
     const pack=`${actionButton(s.auto===false?'auto':'manual',0,'Автоэкипировка · '+(s.auto===false?'выкл':'вкл'),s.auto!==false)}
-      <small>HP <span id="pat-hp">${s.fight?.hp||100}/${s.fight?.maximum||100}</span> · Вампиризм ${s.fight?.drain||0}% · Урон ${s.fight?.attack||24} · Поражения ${s.deaths||0}</small><small>Рекорд · ${s.record||0} эт. · Бонусный кейс в среднем за ${90-5*Math.min(10,s.record||0)} мин</small><small>Надето · удача +${s.luck||0}% · мощь перерождений +${5*(s.prestige||0)}</small>
+      <small>HP <span id="pat-hp">${s.fight?.hp||100}/${s.fight?.maximum||100}</span> · Вампиризм ${s.fight?.drain||0}% · Урон ${s.fight?.attack||24} · Поражения ${s.deaths||0}</small><small>Рекорд · ${s.record||0} эт. · Бонусный кейс в среднем за ${90-5*Math.min(10,s.record||0)} мин</small><small>Надето · удача ${s.luck||0} (+${(s.luck||0)/10} п. п.) · мощь перерождений +${5*(s.prestige||0)}</small>
       ${items}<small>Запас · ${bag.length}/12</small>`+bag.map(i=>
       `<div class="pat-line quality q${i.rarity}"><span>${rarity[i.rarity]}<br>${itemText(i)}</span>${actionButton('equip',i.id,'Надеть')}</div>`).join('')+
       (floor>=5?actionButton('reset',s.choice,'Перерождение · +'+5*Math.floor(floor/5)+' к мощи'):'<small>Перерождение откроется после 5-го этажа.</small>');
@@ -77,9 +77,9 @@ async function init(){
   async function draw(){
     const s=state;
     inventory(s);
-    get('#patrol-mini').textContent=(s.active?'● '+s.souls+'/200 · ':'')+(s.cases?'Кейсы '+s.cases+' ':'')+(panel.hidden?'＋':'−');
+    get('#patrol-mini').textContent=(s.active?'● '+s.souls+'/300 · ':'')+(s.cases?'Кейсы '+s.cases+' ':'')+(panel.hidden?'＋':'−');
     get('progress').value=s.souls||0;
-    message.textContent=row?(s.bonuses&&s.kills-s.drop<=1?'Выпал кейс! · ':'')+(s.souls||0)+' / 200 душ · Кейсы: '+(s.cases||0):'Сначала открой бесплатный стартовый кейс в профиле.';
+    message.textContent=row?(s.bonuses&&s.kills-s.drop<=1?'Выпал кейс! · ':'')+(s.souls||0)+' / 300 душ · Кейсы: '+(s.cases||0):'Сначала открой бесплатный стартовый кейс в профиле.';
     run.hidden=!row;run.textContent=s.active?'Остановить':'Начать патруль';
     if(panel.hidden){cancelAnimationFrame(frame);return}
     const chosen=(await read(db+'/live/duels/u'+id+'/hero.json').catch(()=>null));
