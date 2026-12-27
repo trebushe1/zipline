@@ -1,11 +1,17 @@
 const clips={unicorn:['celestepunch1','celestepunch2','celestepunch3']};
 const banks=new Map();
-let context;
+const impactVolume=0.30;
+let context,output;
 
 function unlock(){
   if(!window.AudioContext)return;
   try{
-    context??=new AudioContext();
+    if(!context){
+      context=new AudioContext();
+      output=context.createGain();
+      output.gain.value=impactVolume;
+      output.connect(context.destination);
+    }
     if(context.state!=='running')context.resume().catch(()=>{});
   }catch{}
 }
@@ -36,6 +42,6 @@ export function playImpact(attacker){
   if(!bank?.length||context?.state!=='running'||document.hidden)return;
   const hit=context.createBufferSource();
   hit.buffer=bank[Math.floor(Math.random()*bank.length)];
-  hit.connect(context.destination);
+  hit.connect(output);
   hit.start();
 }
