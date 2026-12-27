@@ -37,7 +37,7 @@ class Duels(unittest.IsolatedAsyncioTestCase):
 
     async def test_consent_limits_and_replay(self):
         arena={}
-        async def fight(a,b):
+        async def fight(a,b,heroes):
             return await duels.matchup([[],[]])
         async def run(a,b,action,n=1,t=100000):
             return await duels.transition(arena,a,b,action,str(n),t,fight)
@@ -95,7 +95,7 @@ class Duels(unittest.IsolatedAsyncioTestCase):
     async def test_cosmetic_choice_and_frozen_replay(self):
         arena={}
         async def run(uid,target,action):
-            async def fight(a,b):
+            async def fight(a,b,heroes):
                 return await duels.matchup([[],[]])
             return await duels.transition(arena,uid,target,action,'abc',1234567,fight)
         for hero in duels.ROSTER:
@@ -124,11 +124,11 @@ class Duels(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(await run(2, 'join'), 'matched')
             fight.assert_not_awaited()
             nonce=arena['u1']['draft']['id']
-            self.assertEqual(await duels.transition(arena,1,1,'timeout',nonce,31000,fight),'fought')
+            self.assertEqual(await duels.transition(arena,1,1,'timeout',nonce,61000,fight),'fought')
             self.assertEqual(await run(1, 'renew'), 'closed')
             self.assertEqual(await run(2, 'join'), 'closed')
             self.assertEqual(await run(1, 'leave'), 'closed')
-            fight.assert_awaited_once_with(1, 2)
+            fight.assert_awaited_once_with(1, 2, arena["u1"]["last"]["heroes"])
             for player in arena.values():
                 self.assertNotIn('search', player)
             self.assertEqual(arena['u1']['last'], arena['u2']['last'])
@@ -156,12 +156,12 @@ class Duels(unittest.IsolatedAsyncioTestCase):
         fight=AsyncMock(return_value={'winner':0,'hits':[[1,10]]})
         self.assertEqual(await duels.transition(arena,5,5,'join','new',10000,fight),'matched')
         nonce=arena['u5']['draft']['id']
-        await duels.transition(arena,5,1,'timeout',nonce,40000,fight)
-        fight.assert_awaited_once_with(3,5)
+        await duels.transition(arena,5,1,'timeout',nonce,70000,fight)
+        fight.assert_awaited_once_with(3,5,arena["u3"]["last"]["heroes"])
 
     async def test_repeat_queue_and_direct_limits_are_independent(self):
         arena={}
-        async def fight(a,b):
+        async def fight(a,b,heroes):
             return {'winner':0,'hits':[[1,10]]}
         async def run(a,b,action,n):
             return await duels.transition(arena,a,b,action,str(n),n*100000,fight)
@@ -173,7 +173,7 @@ class Duels(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(await run(1,1,'join',n),'queued')
                 self.assertEqual(await run(2,2,'join',n),'matched')
                 nonce=arena['u1']['draft']['id']
-                self.assertEqual(await duels.transition(arena,1,1,'timeout',nonce,n*100000+30000,fight),'fought')
+                self.assertEqual(await duels.transition(arena,1,1,'timeout',nonce,n*100000+60000,fight),'fought')
         self.assertEqual(arena['u1']['wins'],14)
         self.assertEqual(arena['u2']['losses'],14)
         self.assertEqual(arena['u1']['mmr'],350)
@@ -202,7 +202,7 @@ class Draft(unittest.IsolatedAsyncioTestCase):
     async def test_timeout_once_per_pair(self):
         site=AsyncMock()
         site.get.return_value=self.arena
-        with patch.object(duels,"commit",new_callable=AsyncMock,return_value="fought") as commit, patch.object(duels.time,"time",return_value=31):
+        with patch.object(duels,"commit",new_callable=AsyncMock,return_value="fought") as commit, patch.object(duels.time,"time",return_value=61):
             await duels.expire_drafts(site,None,[])
             commit.assert_awaited_once_with(site,None,[],1,1,"timeout",self.nonce)
 
@@ -212,6 +212,7 @@ class Draft(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await self.act(1,'ban',a),'drafted')
         self.assertEqual(await self.act(1,'ban',b),'invalid')
         self.assertEqual(await self.act(2,'ban',b),'drafted')
+        self.assertEqual(self.arena['u1']['draft']['until'],42000)
         self.assertEqual(await self.act(1,'pick',b),'invalid')
         self.assertEqual(await self.act(2,'pick',a),'invalid')
         self.assertEqual(await self.act(1,'pick',c),'drafted')
@@ -229,33 +230,33 @@ class Draft(unittest.IsolatedAsyncioTestCase):
         a,b=duels.ROSTER[:2]
         await self.act(2,'ban',a)
         self.arena=json.loads(json.dumps(self.arena))
-        self.assertEqual(await self.act(1,'ban',b,11000),'invalid')
-        self.assertEqual(await self.act(1,'pick',b,11000),'invalid')
-        self.assertEqual(await self.act(1,'timeout',1,11000),'drafted')
+        self.assertEqual(await self.act(1,'ban',b,21000),'invalid')
+        self.assertEqual(await self.act(1,'pick',b,21000),'invalid')
+        self.assertEqual(await self.act(1,'timeout',1,21000),'drafted')
         bans=self.arena['u1']['draft']['bans']
         self.assertEqual(bans['u2'],a)
         self.assertNotEqual(bans['u1'],a)
-        self.assertEqual(await self.act(1,'pick',bans['u1'],11001),'invalid')
+        self.assertEqual(await self.act(1,'pick',bans['u1'],21001),'invalid')
         b=next(h for h in duels.ROSTER if h not in bans.values())
-        self.assertEqual(await self.act(1,'pick',b,11002),'drafted')
-        self.assertEqual(await self.act(1,'timeout',1,30999),'wait')
-        self.assertEqual(await self.act(1,'timeout',1,31000),'fought')
+        self.assertEqual(await self.act(1,'pick',b,21002),'drafted')
+        self.assertEqual(await self.act(1,'timeout',1,60999),'wait')
+        self.assertEqual(await self.act(1,'timeout',1,61000),'fought')
         self.assertEqual(self.arena['u1']['last']['heroes'][0],b)
         self.assertNotIn(a,self.arena['u1']['last']['heroes'])
-        self.assertEqual(await self.act(1,'timeout',1,31001),'closed')
+        self.assertEqual(await self.act(1,'timeout',1,61001),'closed')
         self.fight.assert_awaited_once()
 
     async def test_no_bans_and_scheduler(self):
         site=AsyncMock()
         site.get.return_value=self.arena
         async def run(*args):
-            return await self.act(1,'timeout',1,11000)
-        with patch.object(duels,'commit',side_effect=run), patch.object(duels.time,'time',return_value=11):
-            self.assertEqual(await duels.expire_drafts(site,None,[]),31000)
+            return await self.act(1,'timeout',1,21000)
+        with patch.object(duels,'commit',side_effect=run), patch.object(duels.time,'time',return_value=21):
+            self.assertEqual(await duels.expire_drafts(site,None,[]),61000)
         bans=self.arena['u1']['draft']['bans']
         self.assertEqual(bans,self.arena['u2']['draft']['bans'])
         self.assertEqual(len(set(bans.values())),2)
-        self.assertEqual(await self.act(1,'timeout',1,31000),'fought')
+        self.assertEqual(await self.act(1,'timeout',1,61000),'fought')
         self.assertTrue(set(bans.values()).isdisjoint(self.arena['u1']['last']['heroes']))
 
     async def test_same_ban_retry(self):
@@ -264,3 +265,18 @@ class Draft(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await self.act(1,'ban',a),'invalid')
         self.assertEqual(await self.act(1,'ban',b),'drafted')
         self.assertEqual(self.arena['u2']['draft']['bans'],{'u1':b,'u2':a})
+
+class PassiveCombat(unittest.IsolatedAsyncioTestCase):
+    async def test_passive_roster_and_hits(self):
+        for i in range(0,len(duels.ROSTER),2):
+            pair=duels.ROSTER[i:i+2]
+            result=await duels.matchup([[],[]],pair)
+            self.assertTrue(result['events'])
+            hp=[100,100]
+            for target,loss in result['hits']:
+                hp[target]-=loss
+            self.assertEqual(hp[1-result['winner']],0)
+            self.assertGreater(hp[result['winner']],0)
+        duel=await duels.matchup([[],[]],[64,64])
+        self.assertIn('Кровотечение',duel['events']['h3'])
+        self.assertIn('Кровотечение',duel['events']['h6'])

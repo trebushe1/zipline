@@ -128,7 +128,7 @@
 .rank-mark{position:absolute;right:1px;bottom:1px;padding:1px 4px;border-radius:4px;background:#141812ed;color:#ffe399;font:bold 12px Georgia;pointer-events:none}
 #winter .w-card i{background:#141812ed;border-radius:4px;padding:2px 4px}
 </style>
-<link rel="stylesheet" href="duels.css?v=5">
+<link rel="stylesheet" href="duels.css?v=6">
   <link rel="stylesheet" href="profile-menu.css">
   <script defer src="profile-menu.js"></script>
   <link rel="stylesheet" href="patrol.css?v=4">
@@ -187,7 +187,7 @@
     <details id="links" hidden><summary style="cursor:pointer"></summary><div id="partners"></div></details>
   </section>
 <section id="duels" class="panel" hidden></section>
-<dialog class="hero-window" id="hero-picker" aria-labelledby="draft-title"><div class="hero-top"><output id="draft-time"></output><strong id="draft-title"></strong><p id="draft-info" role="status"></p><p id="draft-bans"></p></div><div class="hero-options" id="hero-grid"></div></dialog>
+<dialog class="hero-window" id="hero-picker" aria-labelledby="draft-title"><div class="hero-top"><output id="draft-time"></output><strong id="draft-title"></strong><p id="draft-info" role="status"></p><p id="draft-bans"></p><div id="draft-card" hidden><div><b id="draft-name"></b><small id="draft-effect"></small></div><button type="button" id="draft-confirm"></button></div></div><div class="hero-options" id="hero-grid"></div></dialog>
 <dialog id="duel-arena" aria-label="Результат дуэли"></dialog>
 <details id="winter">
   <summary><span>✦ КЕЙС · SINNER’S SACRIFICE</span><span id="w-progress">Коллекция</span></summary>
@@ -690,7 +690,7 @@ function sync(){
   const current=el('account').textContent.match(/^SteamID (765\d{14})$/);
   if(current){
     const uid=Number(BigInt(current[1])-76561197960265728n);
-    import('./duels.js?v=14').then(m=>m.showDuels(uid,items)).catch(()=>{
+    import('./duels.js?v=15').then(m=>m.showDuels(uid,items)).catch(()=>{
       el('duels').hidden=false;el('duels').textContent='Дуэли временно недоступны.';
     });
   }

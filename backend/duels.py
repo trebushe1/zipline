@@ -23,14 +23,15 @@ def fighter(uid, record):
 
 # Execute the exact same balance module as the profile. No player data in source.
 COMBAT = (config.ROOT / "frontend/combat.js").read_text("utf8")
-ENGINE = COMBAT + "\n" + (Path(__file__).resolve().parents[1] / 'frontend/power.js').read_text('utf8') + """
+ENGINE = (config.ROOT / "frontend/passives.js").read_text("utf8") + "\n" + COMBAT + "\n" + (Path(__file__).resolve().parents[1] / 'frontend/power.js').read_text('utf8') + """
 import {randomInt} from 'node:crypto';
 import {readFileSync} from 'node:fs';
-const builds=JSON.parse(readFileSync(0,'utf8')).map(team=>
+const {teams,heroes}=JSON.parse(readFileSync(0,'utf8'));
+const builds=teams.map(team=>
   team.map(it=>stack(describe(it),it.copies)));
 const {left,right,percent}=matchup(...builds);
 const stats=({total,bonus,penalty,links})=>({total,bonus,penalty,links});
-console.log(JSON.stringify({...simulate(percent,()=>randomInt(2**32)/2**32),stats:[stats(left),stats(right)],odds:Math.round(percent*100)}));
+console.log(JSON.stringify({...simulate(percent,()=>randomInt(2**32)/2**32,heroes),stats:[stats(left),stats(right)],odds:Math.round(percent*100)}));
 """
 
 
@@ -49,12 +50,12 @@ def equipment(row, tiers):
     return result
 
 
-async def matchup(builds):
+async def matchup(builds, heroes=None):
     proc = await asyncio.create_subprocess_exec(
         shutil.which('node') or 'node', '--input-type=module', '-e', ENGINE, stdin=asyncio.subprocess.PIPE,
         stdout=asyncio.subprocess.PIPE, env={})
     try:
-        out, _ = await asyncio.wait_for(proc.communicate(json.dumps(builds).encode()), 5)
+        out, _ = await asyncio.wait_for(proc.communicate(json.dumps(dict(teams=builds, heroes=heroes)).encode()), 5)
     finally:
         if proc.returncode is None:
             proc.kill()
@@ -83,7 +84,7 @@ async def resolve(sender, recipient, src, dst, nonce, now, fight, *, direct, her
     recent = [at for at in sender.get('pairs', {}).get(f'u{dst}', []) if at > now-86400000]
     if direct and len(recent) >= 3:
         return 'limit'
-    battle = await fight(src, dst)
+    battle = await fight(src, dst, heroes)
     winner = battle['winner']
     battle.update(arena=secrets.randbelow(3), heroes=heroes or [fighter(src, sender), fighter(dst, recipient)], id=nonce, players=[src,dst], at=now,
                   before=[], after=[])
@@ -138,7 +139,7 @@ async def matchmaking(arena, actor, action, nonce, now, fight):
         return 'queued'
     rival = min(candidates)[2]
     players = [int(rival[1:]), actor]
-    draft = dict(id=secrets.token_hex(16), players=players, banUntil=now+10000, until=now+30000)
+    draft = dict(id=secrets.token_hex(16), players=players, banUntil=now+20000, until=now+60000)
     for player in (arena[rival], me):
         player.pop('search', None)
         player['draft'] = draft
@@ -178,6 +179,8 @@ async def draft_action(arena, actor, hero, action, nonce, now, fight):
         if key in choices or hero in bans.values():
             return 'invalid'
         choices[key]=hero
+        if banning and len(bans)==2:
+            draft=dict(draft,until=now+40000)
         if len(picks)<2:
             for player in (left,right):
                 player['draft']=dict(draft,bans=bans,picks=picks)
@@ -293,8 +296,8 @@ async def commit(site,client,catalog,actor,other,action,nonce):
         res.raise_for_status()
         return equipment(res.json(), tiers)
 
-    async def fight(a,b):
-        return await matchup(await asyncio.gather(load(a),load(b)))
+    async def fight(a,b,heroes):
+        return await matchup(await asyncio.gather(load(a),load(b)),heroes)
 
     status = 'retry'
     for _ in range(4):

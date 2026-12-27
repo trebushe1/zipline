@@ -259,8 +259,8 @@ async def run(site):
                             continue
                         if "&duel=" in query:
                             status=await duels.receive(site, client, query, CASE_TIERS)
-                            if status=='matched':
-                                draft_check=min(draft_check,now+10000)
+                            if status in ('matched','drafted'):
+                                draft_check=min(draft_check,now+20000)
                             continue
                         if "&equip=" in query:
                             await move_reward(site, client, query)

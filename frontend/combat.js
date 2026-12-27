@@ -33,18 +33,41 @@ export function boostRate(percent){
   return (lo+hi)/2;
 }
 
-export function simulate(percent,random){
-  const p=boostRate(percent),hp=[100,100],hits=[];
+export function simulate(percent,random,heroes){
+  return rollDuel(boostRate(percent),random,heroes);
+}
+
+function rollDuel(p,random,heroes,record=true){
+  const hp=[100,100],hits=[],events={};
+  const effects=heroes?duelEffects(heroes,random):[null,null];
+  let round=0;
+  function initiative(i){
+    const t=effects[i];
+    return t?.speed && round>=t.from?t.speed/100:0;
+  }
   while(true){
-    const first=random()<.5?0:1;
+    round++;
+    const first=random()<.5+initiative(0)-initiative(1)?0:1;
     for(const attacker of [first,1-first]){
       const target=1-attacker,rate=attacker===0?p:1-p;
       let damage=10;
       for(let j=0;j<3;j++)if(random()<rate)damage+=6;
+      const atk=effects[attacker],def=effects[target];
+      const bonus=atk&&atk.type!=='guard'?atk.values[round]:0;
+      const block=def?.type==='guard'?def.values[round]:0;
+      damage+=bonus-block;
+      if(heroes&&record){
+        const notes=[];
+        if(bonus)notes.push(atk.name+' +'+bonus);
+        if(block)notes.push(def.name+' −'+block);
+        if(atk?.speed&&round===atk.from)notes.push(atk.name);
+        if(!atk&&round===1)notes.push('Отменено · '+profiles[heroes[attacker]].name);
+        if(notes.length)events['h'+(hits.length+1)]=notes.join(' · ');
+      }
       const loss=Math.min(hp[target],damage);
-      hits.push([target,loss]);
+      if(record)hits.push([target,loss]);
       hp[target]-=loss;
-      if(!hp[target])return {hits,winner:attacker};
+      if(!hp[target])return {hits,winner:attacker,events};
     }
   }
 }

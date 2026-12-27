@@ -1,3 +1,4 @@
+import {passiveInfo} from './passives.js?v=1';
 import {heroGrid} from './hero-grid.js';
 import {roster,places,sprite,perform} from './arena.js?v=10';
 import {matchup,stack,describe} from './power.js?v=3';
@@ -70,7 +71,7 @@ async function replay(battle,me){
   const actors=await Promise.all(heroes.map(sprite));
   if(seq!==animation||!dialog.open)return;
   skip.onclick=perform(dialog.querySelector('canvas'),battle,actors,dialog.querySelectorAll('.hp-tag'),
-    (i,damage)=>{log.textContent='Удар '+i+' · −'+damage+' HP'},()=>{
+    (i,damage)=>{log.textContent='Удар '+i+' · −'+damage+' HP'+(battle.events?.['h'+i]?' · '+battle.events['h'+i]:'')},()=>{
       for(const i of [0,1]){
         const delta=battle.after[i]-battle.before[i],result=document.createElement('strong');
         result.textContent=battle.after[i]+' MMR ('+(delta>0?'+':'')+delta+')';
@@ -108,7 +109,7 @@ export async function showDuels(profile,items){
   box.innerHTML=`<div class="duel-row"><b id="rating"></b><span id="duel-launch"></span></div>
     <div id="duel-notice" role="status"></div><div id="duel-inbox"></div>
     <details><summary>Правила дуэлей</summary>
-      <p>Поиск подбирает соперника в пределах 500 MMR. На запрет и выбор героя есть 30 секунд. Первые 10 секунд каждый может запретить одного героя для обоих. Если оба запрета готовы, выбор начинается сразу. Пропущенный выбор заменяется случайным доступным героем. Оставь профиль открытым. Прямые вызовы доступны отдельно без ограничения разницы рейтинга.</p>
+      <p>Поиск подбирает соперника в пределах 500 MMR. На запреты даётся 20 секунд, затем 40 на выбор. Нажми на портрет, прочитай эффект и подтверди решение. В поиске при встрече разных типов одна пассивка с вероятностью 38% отменяет другую. Если оба запрета готовы, выбор начинается сразу. Пропущенный выбор заменяется случайным доступным героем. Оставь профиль открытым. Прямые вызовы доступны отдельно без ограничения разницы рейтинга.</p>
       <p>Оба начинают со 100 HP. При принятии вызова сервер сравнивает экипировку, ранги, связки и контрпредметы. Шанс победы от 1% до 99%. Анимация показывает уже рассчитанный бой.</p>
       <p>Победа +25 MMR, поражение −25 до ближайшей достигнутой тысячи. Старт с нуля. По прямому вызову можно сыграть до трёх боёв с одним соперником за последние 24 часа. В поиске матча число встреч не ограничено. Бои из поиска не расходуют лимит прямых дуэлей. Вызов действует 5 минут.</p>
     </details>`;
@@ -130,13 +131,22 @@ export async function showDuels(profile,items){
     state.textContent=ticket?'Ищем соперника… '+Math.max(0,rating-500)+'–'+(rating+500)+' MMR':
       busy?'Бой идёт':invited?'Отправлен прямой вызов':'До 500 MMR разницы';
   }
-  let draft=null,lastPoll=0;
+  let draft=null,lastPoll=0,candidate=null;
   picker.oncancel=e=>e.preventDefault();
   const buttons=heroGrid(grid,all,h=>{
     if(!draft||pending)return;
     const action=phase();
-    if(action)submit(action,h.id,draft.id);
+    if(!action)return;
+    candidate={hero:h,action,id:draft.id};
+    renderDraft();
   });
+  const confirmHero=$('draft-confirm');
+  confirmHero.onclick=()=>{
+    if(!candidate||pending||candidate.action!==phase()||candidate.id!==draft?.id)return;
+    const {action,hero,id}=candidate;
+    candidate=null;
+    submit(action,hero.id,id);
+  };
   function phase(){
     if(!draft||Date.now()>=draft.until)return null;
     const banning=Object.keys(draft.bans||{}).length<2;
@@ -151,10 +161,18 @@ export async function showDuels(profile,items){
     const left=Math.max(0,Math.ceil((draft.until-now)/1000));
     const action=phase();
     const name=id=>all.find(h=>h.id===id)?.name;
-    $('draft-time').textContent=left+' с';
+    if(candidate&&(candidate.action!==action||candidate.id!==draft.id||bans.includes(candidate.hero.id)))candidate=null;
+    $('draft-card').hidden=!candidate;
+    if(candidate){
+      const info=passiveInfo(candidate.hero.id);
+      $('draft-name').textContent=candidate.hero.name+' · '+info.name+' · '+info.school;
+      $('draft-effect').textContent=info.effect;
+      confirmHero.textContent=banning?'Запретить':'Выбрать';
+    }
+    $('draft-time').textContent=(banning?Math.max(0,Math.ceil((draft.banUntil-now)/1000)):left)+' с';
     $('draft-title').textContent=!left?'Подготовка боя':banning?'Запрет героя':'Выбор героя';
     $('draft-info').textContent=!left?'Время истекло. Ждём результат…':pending?'Подтверждаем…':banning?
-      now>=draft.banUntil?'Подтверждаем оба запрета…':(action?'Запрети одного героя для обоих':'Ждём запрета соперника')+' · '+Math.ceil((draft.banUntil-now)/1000)+' с':
+      now>=draft.banUntil?'Подтверждаем оба запрета…':(action?'Запрети одного героя для обоих':'Ждём запрета соперника'):
       mine?'Твой герой — '+name(mine)+'. Ждём соперника…':'Выбери героя для этого боя. По истечении времени — случайный выбор.';
     const rival=draft.players.find(uid=>Number(uid)!==Number(me));
     const banName=uid=>name(draft.bans?.['u'+uid])||'—';
@@ -163,7 +181,7 @@ export async function showDuels(profile,items){
       const id=all[i].id,banned=bans.includes(id);
       b.disabled=pending||!action||banned;
       b.classList.toggle('banned',banned);
-      b.setAttribute('aria-pressed',String(mine===id));
+      b.setAttribute('aria-pressed',String((candidate?.hero.id??mine)===id));
     });
     if(!picker.open){
       document.getElementById('patrol-picker')?.close();
@@ -183,7 +201,7 @@ export async function showDuels(profile,items){
     const self=await loadGear(me);
     await Promise.all(nodes.map(async n=>{
       const rival=await loadGear(n.dataset.chance);
-      if(n.isConnected)n.textContent='Ваш шанс сейчас · '+fmt(matchup(self,rival).percent)+'%';
+      if(n.isConnected)n.textContent='Шанс по экипировке · '+fmt(matchup(self,rival).percent)+'%';
     }));
   }
   async function refresh(){
