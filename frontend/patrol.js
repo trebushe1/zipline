@@ -19,7 +19,7 @@ async function init(){
     <div class="pat-line"><button type="button" id="patrol-hero" aria-haspopup="dialog" aria-label="Сменить героя патруля">Выбор героя</button><span id="patrol-foe"></span></div>
     <progress max="500" value="0" aria-label="Души до кейса"></progress>
     <small role="status"></small>
-    <div class="pat-line"><button id="patrol-run">Начать патруль</button><a href="profile.html#winter">К кейсу ↗</a></div>
+    <div class="pat-line"><button id="patrol-run">Начать патруль</button><a href="duels.html#winter">К кейсу ↗</a></div>
     <div id="pat-room" class="pat-line"></div>
     <div id="pat-bonus"></div>
     <details id="pat-pack"><summary>Рюкзак патруля</summary><div id="pat-items"></div></details>

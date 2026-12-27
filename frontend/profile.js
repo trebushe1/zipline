@@ -30,6 +30,7 @@ const api = 'https://api.deadlock-api.com/v1/players/';
 const endpoint = 'https://steamcommunity.com/openid/login';
 const ns = 'http://specs.openid.net/auth/2.0';
 const url = new URL(location.href);
+const isDuel=!!$('duels');
 const page = url.origin + url.pathname;
 const saved = 'zipline.steam';
 const proof = 'zipline.proof';
@@ -63,11 +64,11 @@ signin.onclick = async () => {
     const secret=random(),state=await digest(secret);
     sessionStorage.setItem(proof,secret);
     sessionStorage.setItem(pending,state);
-    sessionStorage.setItem(resumeCase,$('winter').open?'1':'0');
+    sessionStorage.setItem(resumeCase,isDuel?($('winter').open?'1':'duels'):'0');
     const select=ns+'/identifier_select';
     location.assign(endpoint+'?'+new URLSearchParams({
       'openid.ns':ns,'openid.mode':'checkid_setup','openid.identity':select,'openid.claimed_id':select,
-      'openid.realm':new URL('./',page).href,'openid.return_to':page+'?state='+state
+      'openid.realm':new URL('./',page).href,'openid.return_to':new URL('profile.html',page).href+'?state='+state
     }));
   } catch { unlockLogin();message('Не удалось начать вход. Проверь доступ к хранилищу браузера.'); }
 };
@@ -81,14 +82,12 @@ async function login() {
   const params = url.searchParams;
   const callback = params.has('state') || params.has('openid.mode');
   if (callback) {
-    const back=sessionStorage.getItem(resumeCase)==='1';
-    history.replaceState(null,'',page+(back?'#winter':''));
-    if(back)$('winter').open=true;
+    history.replaceState(null,'',page);
   }
   const state = callback ? params.get('state') : localStorage.getItem(saved);
   if (!callback && (!state || params.has("player"))) {
     const id = params.get('player');
-    if (state) { $("signin").textContent="Мой профиль"; $("signin").onclick=()=>location.assign(page); }
+    if (state) { $("signin").textContent=isDuel?"Мои дуэли":"Мой профиль"; $("signin").onclick=()=>location.assign(page); }
     if (/^[1-9][0-9]{0,9}$/.test(id) && Number(id)<=4294967295) return load(String(base+BigInt(id)));
     return;
   }
@@ -122,13 +121,18 @@ async function login() {
         localStorage.setItem(proof,sessionStorage.getItem(proof)||'');
         sessionStorage.removeItem(proof);
         sessionStorage.removeItem(pending);
-        sessionStorage.removeItem(resumeCase);
+
       }
       localStorage.setItem(saved,state);
-      if(callback)window.dispatchEvent(new Event('steam-ready'));
+      if(callback){
+        const back=sessionStorage.getItem(resumeCase);
+        sessionStorage.removeItem(resumeCase);
+        if(back==='duels'||back==='1')return location.replace('duels.html'+(back==='1'?'#winter':''));
+        window.dispatchEvent(new Event('steam-ready'));
+      }
       $('logout').hidden = false;
       $('signin').hidden = true;
-      $('lookup').hidden = true;
+      $('lookup').hidden = !isDuel;
       setupFriends(db,state,row);
       return load(row.steam,true);
     }
@@ -183,22 +187,25 @@ function draw(){
   }).join('')||'В доступной истории нет матчей этого режима.';
   $('more').hidden=limit>=rows.length;
 }
-$('modes').onclick=e=>{if(e.target.dataset.mode){selected=Number(e.target.dataset.mode);limit=15;draw();}};
-$('more').onclick=()=>{limit+=15;draw();};
+if(!isDuel)$('modes').onclick=e=>{if(e.target.dataset.mode){selected=Number(e.target.dataset.mode);limit=15;draw();}};
+if(!isDuel)$('more').onclick=()=>{limit+=15;draw();};
 async function load(steam,verified=false){
   const id=Number(BigInt(steam)-base), seq=++request;
   $('avatar').hidden=true;
+  if(!isDuel){
   $('stats').hidden=false;
   $('picks').textContent='Загружаем героев…';
   for(const key of ['games','metrics','modes']) $(key).replaceChildren();
   $('more').hidden=true;
+  }
   if(!verified) history.replaceState(null,'',page+'?player='+id);
   $('nickname').textContent='Игрок '+id;
   $('account').textContent='SteamID '+steam;
   $('tagline').textContent=verified?'STEAM / МОЙ ПРОФИЛЬ':'DEADLOCK / ПУБЛИЧНЫЙ ПРОФИЛЬ';
-  message('Загружаем матчи…');
+  if(isDuel)$('tagline').textContent=verified?'ZIPLINE / МОИ ДУЭЛИ':'ZIPLINE / ДУЭЛИ';
+  message(isDuel?'':'Загружаем матчи…');
   try{
-    const [list,info,assets]=await Promise.all([get(api+id+'/match-history'),get(api+'steam?account_ids='+id).catch(()=>[]),get('heroes/index.json').catch(()=>({heroes:[]}))]);
+    const [list,info,assets]=await Promise.all([isDuel?null:get(api+id+'/match-history'),get(api+'steam?account_ids='+id).catch(()=>[]),isDuel?null:get('heroes/index.json').catch(()=>({heroes:[]}))]);
     if(seq!==request)return;
     const player=info[0];
     if(player?.personaname) $('nickname').textContent=player.personaname;
@@ -206,12 +213,14 @@ async function load(steam,verified=false){
       $('avatar').src=player.avatarfull;
       $('avatar').hidden=false;
     }
+    if(isDuel)return;
     heroes=Object.fromEntries(assets.heroes.map(h=>[h.id,h]));
     matches=list.filter(m=>m.account_id===id).sort((a,b)=>b.start_time-a.start_time);
     selected=0;limit=15;draw();
     $('stats').hidden=false;
     message(matches.length?'':'История пуста или недоступна в Deadlock API.');
   }catch(err){
+    if(isDuel)return;
     if(seq===request) $('picks').textContent='Нет данных о героях';
     if(seq===request)message(err.message==='429'?'Лимит запросов исчерпан. Повторите позже.':'Не удалось получить историю. Проверьте ID или повторите позже.');
   }
@@ -222,7 +231,10 @@ $('lookup').onsubmit=e=>{
   if(/^\d{1,17}$/.test(raw)){
     let steam=BigInt(raw);
     if(steam<=4294967295n) steam+=base;
-    if(steam>base && steam<=base+4294967295n) return load(String(steam));
+    if(steam>base && steam<=base+4294967295n) {
+      if(isDuel)return location.assign(page+'?player='+(steam-base));
+      return load(String(steam));
+    }
   }
   message('Введите числовой SteamID64 или ID игрока.');
 };
@@ -341,7 +353,7 @@ async function nameFriends(list){
     }catch{ /* Links by ID remain usable if Steam data is unavailable. */ }
   }
 }
-for(const list of [$('friend-list'),$('public-list')]){
+for(const list of [$('friend-list'),$('public-list')].filter(Boolean)){
   new MutationObserver(()=>nameFriends(list)).observe(list,{childList:true});
   nameFriends(list);
 }

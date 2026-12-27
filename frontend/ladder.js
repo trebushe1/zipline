@@ -64,7 +64,7 @@ function render(){
     badge.textContent=rank;
     row.insertCell().append(badge);
     const link=document.createElement('a');
-    link.href='profile.html?player='+id;
+    link.href='duels.html?player='+id;
     if(/^https:\/\/avatars\.steamstatic\.com\//.test(who?.avatarmedium)){
       const img=new Image();
       img.src=who.avatarmedium;img.alt='';img.loading='lazy';
