@@ -3,7 +3,7 @@ import hashlib
 import re
 import secrets
 import time
-from .reward_stack import stacks, grant_item
+from .reward_stack import grant_item
 
 PRICE = 200
 LEASE = 45000
@@ -54,13 +54,13 @@ def victory(s, draw):
         s['risk'] = False
 
 
-def fight(s, power, boost):
+def fight(s, boost):
     gear=s.get('gear',{})
     level=sum(i['value'] for i in gear.values())
     room=max(1,s['rooms']+(0 if s.get('farm') else 1))
     boss=s['next']=='boss'
-    hp=100+level//2+gear.get('s1',{}).get('value',0)+power//12
-    attack=24+power//16+level//3+boost//2
+    hp=100+level//2+gear.get('s1',{}).get('value',0)
+    attack=24+level//3+boost//2
     foe=60+4*room+(18 if boss else 0)
     damage=19+room//2+(4 if boss else 0)
     if s.get('risk'):
@@ -89,9 +89,7 @@ def finish(s,draw):
                     manage(s,'equip',item['id'])
 
 
-def pace(s, row, tiers):
-    power = sum((10,15,22,32)[tiers[x['item']]] * (5+min(5,x.get('copies',1).bit_length()-1))//5
-                for x in stacks(row) if 40 <= x.get('slot',0) < 52 and x['item'] in tiers)
+def pace(s):
     stats = [0]*4
     for item in s.get('gear',{}).values():
         stats[item['stat']] += item['value']
@@ -101,10 +99,10 @@ def pace(s, row, tiers):
     s['luck'] = min(50,stats[3]+(15 if s.get('risk') else 0)+(10 if s.get('buff')==2 else 0))
     boost = (stats[0]+stats[1]*(2 if boss else 1)+stats[2]+s.get('prestige',0)*5)
     boost += (15,45 if boss else 0,0)[s['buff']] if 'buff' in s else 0
-    s['fight']=fight(s,power,boost)
+    s['fight']=fight(s,boost)
     if s.get('farm'):
         return 8000
-    base = 12000-min(2000,power*5)
+    base = 12000
     difficulty = 100 + 4*floor + (35 if boss else 0) + (15 if s.get('risk') else 0)
     return max(5000,min(25000,base*difficulty//(100+boost)))
 
@@ -139,7 +137,7 @@ def manage(s, action, serial):
     return True
 
 
-def advance(row, action, serial, now, tiers, roll, draw=secrets.randbelow):
+def advance(row, action, serial, now, roll, draw=secrets.randbelow):
     if not row:
         return row
     state = dict(row.get('patrol', {}))
@@ -162,7 +160,9 @@ def advance(row, action, serial, now, tiers, roll, draw=secrets.randbelow):
         state.setdefault('rooms',0)
         elapsed = max(0, now-state.get('at',now)) if state.get('active') else 0
         remaining = elapsed if elapsed <= LEASE else 0
-        period = state.get('period',12000)
+        # Rebase legacy in-flight encounters without changing elapsed room fraction.
+        period = pace(state)
+        state['progress'] = state['progress'] * period // state.get('period',12000)
         while remaining:
             step = min(remaining, period-state['progress'])
             pay(state, step, draw)
@@ -171,17 +171,17 @@ def advance(row, action, serial, now, tiers, roll, draw=secrets.randbelow):
             if state['progress'] >= period:
                 state['progress'] = 0
                 finish(state, draw)
-                period = pace(state,row,tiers)
+                period = pace(state)
         if not manage(state,action,serial):
             return row
-        new_period = pace(state,row,tiers)
+        new_period = pace(state)
         state['progress'] = state['progress'] * new_period // period
         active = action=='start' or (action!='stop' and state.get('active',False))
         state.update(at=now, active=active, period=new_period)
     return dict(row, patrol=state)
 
 
-async def receive(site, client, query, update, catalog, roll):
+async def receive(site, client, query, update, roll):
     m = re.fullmatch(r'state=([a-f0-9]{64})&patrol=(start|tick|stop|open|equip|speed|slayer|luck|safe|risk|reset|auto|manual)&serial=([0-9]{1,12})',query)
     if not m:
         return
@@ -192,6 +192,5 @@ async def receive(site, client, query, update, catalog, roll):
     account = int(session['steam'])-76561197960265728
     if not 0 < account < 2**32:
         return
-    tiers = {item:t for t,group in enumerate(catalog) for item in group}
     await update(site, client, account, lambda row: advance(
-        row, m[2], int(m[3]), int(time.time()*1000), tiers, roll))
+        row, m[2], int(m[3]), int(time.time()*1000), roll))

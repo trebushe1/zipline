@@ -6,7 +6,7 @@ class Patrol(unittest.TestCase):
     def setUp(self):
         self.row=grant_item(None,'a','0'*32,100)
     def step(self,action,ms,serial=0,item='b',draw=lambda n:n-1):
-        self.row=advance(self.row,action,serial,ms,{'a':0},lambda:item,draw)
+        self.row=advance(self.row,action,serial,ms,lambda:item,draw)
         return self.row['patrol']
     def test_clock(self):
         self.step('start',100)
@@ -16,7 +16,7 @@ class Patrol(unittest.TestCase):
         self.step('stop',1001000)
         self.assertEqual(self.step('tick',1025000)['kills'],1)
         self.row['slot']=40
-        self.assertLess(self.step('start',1030000)['period'],12000)
+        self.assertEqual(self.step('start',1030000)['period'],12000)
     def test_awards(self):
         self.step('start',100)
         for i in range(1,181):
@@ -97,6 +97,50 @@ class Patrol(unittest.TestCase):
     def test_combat_math(self):
         from backend.patrol import fight
         s=dict(rooms=9,next='boss')
-        self.assertFalse(fight(s,0,0)['won'])
-        self.assertTrue(fight(s,300,0)['won'])
-        self.assertTrue(fight(s,0,50)['won'])
+        self.assertFalse(fight(s,0)['won'])
+        self.assertTrue(fight(dict(s,gear={'s1':{'value':40}}),0)['won'])
+        self.assertTrue(fight(s,50)['won'])
+
+    def test_profile_equipment_has_no_effect(self):
+        self.step('start',0)
+        base=self.row
+        full=dict(base,slot=40,copies=256)
+        full['extras']={str(i):dict(item=str(i),slot=i,copies=32) for i in range(41,52)}
+        for ms in range(1000,120000,1000):
+            base=advance(base,'tick',0,ms,lambda:'a',lambda n:n-1)
+            full=advance(full,'tick',0,ms,lambda:'a',lambda n:n-1)
+            self.assertEqual(full['patrol'],base['patrol'])
+
+    def test_legacy_encounter(self):
+        s=self.step('start',0)
+        s.update(period=10000,progress=5000,fight=dict(hp=345,attack=98,won=True))
+        s=self.step('tick',0)
+        self.assertEqual((s['progress'],s['period']),(6000,12000))
+        self.assertEqual((s['fight']['hp'],s['fight']['attack']),(100,24))
+
+
+class Accounts(unittest.IsolatedAsyncioTestCase):
+    async def test_accounts_and_reload(self):
+        import hashlib
+        import json
+        from backend.patrol import receive
+        from unittest.mock import AsyncMock
+        site=AsyncMock()
+        users={hashlib.sha256((str(n)*64).encode()).hexdigest():n for n in (1,2)}
+        site.get.side_effect=lambda c,k:dict(steam=str(76561197960265728+users[k.split('/')[-1]]),expires=9999999999999)
+        rows={n:grant_item(None,'a',str(n)*32,100) for n in (1,2)}
+        async def update(site,client,uid,change):
+            rows[uid]=json.loads(json.dumps(change(rows[uid])))
+        async def send(n,action,serial=0):
+            await receive(site,None,'state='+str(n)*64+'&patrol='+action+'&serial='+str(serial),update,lambda:'b')
+        await send(1,'start')
+        rows[1]['patrol'].update(rooms=24,bag=[dict(id=22,slot='s0',value=5,stat=1)])
+        await send(2,'start')
+        await send(2,'equip',22)
+        await send(1,'equip',22)
+        await send(1,'stop')
+        await send(1,'start')
+        self.assertEqual(rows[1]['patrol']['gear']['s0']['id'],22)
+        self.assertEqual(rows[1]['patrol']['rooms'],24)
+        self.assertEqual(rows[2]['patrol']['rooms'],0)
+        self.assertNotIn('gear',rows[2]['patrol'])

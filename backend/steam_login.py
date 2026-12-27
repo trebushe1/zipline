@@ -254,7 +254,7 @@ async def run(site):
                         continue
                     try:
                         if "&patrol=" in query:
-                            await patrol.receive(site, client, query, update_inventory, CASE_TIERS, roll_item)
+                            await patrol.receive(site, client, query, update_inventory, roll_item)
                             continue
                         if "&duel=" in query:
                             await duels.receive(site, client, query, CASE_TIERS)
