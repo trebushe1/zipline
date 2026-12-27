@@ -25,21 +25,21 @@ async function init(){
   function paint(){
     if(!art||panel.hidden||document.hidden)return;
     const elapsed=state.active?Math.max(0,performance.now()-stamp):0;
-    art.draw(state,Math.min(.999,((state.progress||0)+elapsed)/(state.period||12000)));
+    const label=art.draw(state,((state.progress||0)+elapsed)/(state.period||12000));
+    const foe=get('#patrol-foe');
+    if(foe.textContent!==label)foe.textContent=label;
     if(state.active)frame=requestAnimationFrame(paint);
   }
   async function draw(){
     const s=state;
     get('#patrol-mini').textContent=(s.active?'● '+s.souls+'/200 · ':'')+(s.cases?'Кейсы '+s.cases+' ':'')+(panel.hidden?'＋':'−');
     get('progress').value=s.souls||0;
-    get('#patrol-foe').textContent=(s.next==='boss'?'Босс':s.next==='gold'?'Золотой':'Враг')+' №'+((s.kills||0)+1);
     message.textContent=row?(s.drop===s.kills&&s.drop?'Выпал кейс! · ':'')+(s.souls||0)+' / 200 душ · Кейсы: '+(s.cases||0):'Сначала открой бесплатный стартовый кейс в профиле.';
     run.hidden=!row;run.textContent=s.active?'Остановить':'Начать патруль';
-    cancelAnimationFrame(frame);
-    if(panel.hidden)return;
+    if(panel.hidden){cancelAnimationFrame(frame);return}
     const chosen=(await read(db+'/live/duels/u'+id+'/hero.json').catch(()=>null));
     if(!art||chosen!==heroId){
-      art=await (await import('./patrol-art.js')).scene(get('canvas'),id,chosen);
+      art=await (await import('./patrol-art.js?v=2')).scene(get('canvas'),id,chosen);
       heroId=chosen;get('#patrol-hero').textContent=art.name;
     }
     cancelAnimationFrame(frame);paint();

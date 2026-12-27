@@ -1,11 +1,6 @@
 import {landscape,puppet,roster,sprite} from './arena.js?v=9';
 import {paintPose} from './duel-frames.js?v=2';
-
-const masks=[
- ['..1........1..','..12......21..','..1231111321..','...13333331...','..1322222231..','.132111111231.','.121551155121.','.121441144121.','..1231111321..','..1123443211..','.121123321121.','131.123321.131','1...121121...1','...11....11...'],
- ['......11......','.....1331.....','..1113443111..','.133331133331.','13322111122331','.122144441221.','..1215555121..','...11444411...','..1321111231..','.122334433221.','11311233211311','..1..1221..1..','.....1111.....'],
- ['1.....55.....1','12...5445...21','133..2112..331','.133333333331.','..1222222221..','..1155115511..','.122441144221.','13221133112231','12113344331121','12123455432121','11.12344321.11','11.12233221.11','...13211231...','..1221..1221..','..1111..1111..']
-];
+import {monster,drawMob} from './patrol-mobs.js?v=1';
 export async function scene(canvas,id,chosen){
   const list=await roster;
   const hero=list.find(h=>h.id===chosen)||list[id%list.length];
@@ -14,38 +9,85 @@ export async function scene(canvas,id,chosen){
   ctx.imageSmoothingEnabled=false;
   const maps=[0,1,2].map(landscape),reduce=matchMedia('(prefers-reduced-motion: reduce)');
   const box=(x,y,w,h,color)=>{ctx.fillStyle=color;ctx.fillRect(Math.round(x),Math.round(y),w,h)};
-  return {name:hero.name,draw(state,f){
-    const boss=state.next==='boss',gold=state.next==='gold',n=state.kills||0;
-    const bg=maps[Math.floor(n/20)%3],time=reduce.matches?0:f*12;
-    const offset=Math.floor(Math.min(time,4)*38);
-    for(const x of [-offset,384-offset])ctx.drawImage(bg,x,-49);
+  function street(n,d){
+    const map=Math.floor(n/20)%3;
+    const bg=(index,alpha)=>{
+      ctx.globalAlpha=alpha;
+      const offset=Math.floor(d*.38)%384;
+      for(const x of [-offset,384-offset])ctx.drawImage(maps[index],x,-49);
+    };
+    if(n&&n%20===0&&d-n*300<150){
+      bg((map+2)%3,1);bg(map,(d-n*300)/150);
+    }else bg(map,1);
+    ctx.globalAlpha=1;
     box(0,0,384,145,'#08051430');
-    const foe=boss?2:n%2;
+    box(0,104,384,40,'#111a24');
+    for(let i=0;i<4;i++){
+      const width=32+i*8,h=6+i*2,y=105+5*i+i*i;
+      const shift=Math.round(d*width/48)+19*i;
+      for(let x=-(shift%width);x<384;x+=width){
+        const light=((x+shift)/width+3*i)%5===0;
+        box(x,y,width-1,h-1,light?'#42505a':'#303c45');
+        box(x+1,y,width-3,1,i?'#586263':'#89927f');
+        box(x+6,y+3,7,1,'#202e39');
+        if(light&&i===3)box(x+1,y+2,width-5,3,'#c79855');
+      }
+    }
+  }
+  // Alternate foot lift and stride on the supplied standing sprites.
+  function walk(phase,amount){
+    const sheet=actor.sheet,w=sheet.width/4,h=sheet.height/4;
+    const index=Math.floor(phase/Math.PI*2)%4;
+    const upper=86;
+    ctx.drawImage(sheet,index*w,0,w,h*upper/128,-64,-117,128,upper);
+    for(const side of [-1,1]){
+      const left=side<0?-64:0;
+      const stride=Math.round(10*Math.sin(phase)*side*amount);
+      const lift=Math.round(6*Math.max(0,Math.cos(phase)*side)*amount);
+      for(let j=0;j<42;j+=2){
+        const k=Math.min(1,j/30);
+        ctx.drawImage(sheet,(index+.5+left/128)*w,(upper+j)*h/128,w/2,2*h/128,
+          left+Math.round(stride*k),upper+j-117-Math.round(lift*k),64,2);
+      }
+    }
+  }
+  let previous;
+  return {name:hero.name,draw(state,f){
+    const still=reduce.matches;
+    const carry=still?0:Math.min(1,Math.floor(f));
+    const n=(state.kills||0)+carry;
+    const time=still?4:Math.min(12*(f-carry),carry?9:12);
+    if(n!==previous||this.seed!==state.seed){this.seed=state.seed;previous=n;this.mob=monster(n,state.seed)}
+    const mob=this.mob,{boss,gold}=mob;
+    const clock=still?0:12*(f-carry);
+    const path=Math.min(time,4)+Math.max(0,time-11);
+    const distance=n*300+60*path;
+    street(n,distance);
+    const phase=distance*Math.PI/30;
+    const moving=still?0:Math.min(1,Math.max(0,4-time,time-11)*3);
     const strikes=boss?5:3,beat=Math.max(0,(time-4)/7*strikes);
     const step=beat%1,attack=beat>0&&beat<strikes;
     const pulse=attack?Math.max(0,1-Math.abs(step-.52)*4):0;
     const hits=Math.min(strikes,Math.floor(beat+.48));
-    const x=reduce.matches?110:65+Math.min(1,time/4)*75+Math.round(54*pulse);
-    const mx=reduce.matches?264:Math.round(399-156*Math.min(1,time/4)+pulse*6);
+    const x=136+Math.round(54*pulse);
+    const mx=Math.round(235+60*(4-path)+pulse*6);
     box(x-21,123,42,3,'#09091699');
-    ctx.save();ctx.translate(x,122-(time<4?Math.round(Math.abs(Math.sin(time*9))*4):0));ctx.scale(.72,.72);
-    if(actor.sheet)paintPose(ctx,actor.sheet,attack?4+Math.min(3,Math.floor(step*4)):Math.floor(time*6)%4);
-    else puppet(ctx,actor,time*1000,pulse,0,false,false);
+    ctx.save();ctx.translate(x,122-Math.round(Math.abs(Math.sin(phase))*3*moving));ctx.scale(.72,.72);
+    if(actor.sheet&&moving&&hero.name!=='Baba')walk(phase,moving);
+    else if(actor.sheet)paintPose(ctx,actor.sheet,attack?4+Math.min(3,Math.floor(step*4)):Math.floor(clock*6)%4);
+    else puppet(ctx,actor,clock*1000,pulse,0,false,false);
     ctx.restore();
-    const scale=boss?5:3,mask=masks[foe],y=116-mask.length*scale+Math.round(Math.sin(time*5)*3);
-    const palette=gold?['','#291730','#945123','#fac53e','#fffa87','#fff']:boss?
-      ['','#1d1023','#642236','#bf4952','#ffb754','#fffbd0']:['','#121026','#453666','#9871b5','#55ebbd','#effff8'];
     if(hits<strikes){
-      box(mx-20,123,40,3,'#09091699');
-      mask.forEach((row,j)=>[...row].forEach((v,i)=>{
-        if(v!=='.')box(mx+(i-7)*scale,y+j*scale,scale,scale,pulse>.85?'#ffedcc':palette[v]);
-      }));
+      const y=drawMob(box,mob,mx,clock,pulse>.85);
       box(mx-24,y-10,48,6,'#110e18');box(mx-23,y-9,Math.ceil(46*(1-hits/strikes)),4,gold?'#ffcb49':'#ff7167');
     }else{
       const k=(time-4-7*(1-.48/strikes))/(1+7*.48/strikes);
-      for(let j=0;j<7;j++)box(mx-115*k+Math.sin(j*7)*17,89-45*Math.sin(k*Math.PI)+j*3,3,4,'#ffe78e');
-      ctx.fillStyle='#ffeca9';ctx.font='bold 14px monospace';ctx.fillText('+'+(gold?6:boss?4:1),mx-9,57);
+      ctx.globalAlpha=Math.min(1,(1-k)*4);
+      for(let j=0;j<7;j++)box(235-99*k+Math.sin(j*7)*17,89-45*Math.sin(k*Math.PI)+j*3,3,4,'#ffe78e');
+      ctx.fillStyle='#ffeca9';ctx.font='bold 14px monospace';ctx.fillText('+'+(gold?6:boss?4:1),226,57-20*k);
+      ctx.globalAlpha=1;
     }
     if(pulse>.7)for(let j=0;j<9;j++)box(mx-20+Math.cos(j*2.4)*16,91+Math.sin(j*2.4)*14,4,3,'#fffada');
+    return (gold?'Золотой · ':'')+mob.name+' №'+(n+1);
   }};
 }
