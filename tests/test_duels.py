@@ -38,7 +38,7 @@ class Duels(unittest.IsolatedAsyncioTestCase):
     async def test_consent_limits_and_replay(self):
         arena={}
         async def fight(a,b):
-            return {'odds':5000}
+            return await duels.matchup([[],[]])
         async def run(a,b,action,n=1,t=100000):
             return await duels.transition(arena,a,b,action,str(n),t,fight)
         self.assertEqual(await run(1,1,'send'),'invalid')
@@ -96,7 +96,7 @@ class Duels(unittest.IsolatedAsyncioTestCase):
         arena={}
         async def run(uid,target,action):
             async def fight(a,b):
-                return {"odds":5000}
+                return await duels.matchup([[],[]])
             return await duels.transition(arena,uid,target,action,'abc',1234567,fight)
         for hero in duels.ROSTER:
             self.assertEqual(await run(6,hero,'select'),'selected')
