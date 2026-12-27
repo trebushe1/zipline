@@ -34,6 +34,8 @@ async function init(){
   const actionButton=(a,id,label,selected=false)=>
     `<button data-action="${a}" data-id="${id}" aria-pressed="${selected}">${label}</button>`;
   const prices=[10,25,50,80];
+  const batchId=bag=>bag.map(i=>i.id).join('.');
+  const batchValue=bag=>bag.reduce((sum,i)=>sum+prices[i.rarity],0);
   const salvage=i=>actionButton('salvage',i.id,'Распылить · +'+prices[i.rarity]);
   const findItem=(s,id)=>(s?.bag||[]).find(i=>i.id===id);
   function inventory(s){
@@ -52,7 +54,8 @@ async function init(){
     }).join('');
     const pack=`${actionButton(s.auto===false?'auto':'manual',0,'Автоэкипировка · '+(s.auto===false?'выкл':'вкл'),s.auto!==false)}
       <small>HP <span id="pat-hp">${s.fight?.hp||100}/${s.fight?.maximum||100}</span> · Вампиризм ${s.fight?.drain||0}% · Урон ${s.fight?.attack||24} · Поражения ${s.deaths||0}</small><small>Рекорд · ${s.record||0} эт. · Бонусный кейс в среднем за ${90-5*Math.min(10,s.record||0)} мин</small><small>Надето · удача ${s.luck||0} · шанс вещи ${(2*(s.next==="boss"?3:s.next==="gold"?4:1)*(1+(s.luck||0)/100)).toFixed(2).replace(".",",")}% · мощь перерождений +${5*(s.prestige||0)}</small>
-      ${items}<small>Запас · ${bag.length}/12</small>`+bag.map(i=>
+      ${items}<small>Запас · ${bag.length}/12</small>
+      ${bag.length?actionButton('salvageall',batchId(bag),'Распылить все предметы · +'+batchValue(bag)+' душ'):''}`+bag.map(i=>
       `<div class="pat-line quality q${i.rarity}"><span>${rarity[i.rarity]}<br>${itemText(i)}</span><div>${actionButton('equip',i.id,'Надеть')}${salvage(i)}</div></div>`).join('')+
       (floor>=5?actionButton('reset',s.choice,'Перерождение · +'+5*Math.floor(floor/5)+' к мощи'):'<small>Перерождение откроется после 5-го этажа.</small>');
     for(const [sel,html] of [['#pat-bonus',choice],['#pat-items',pack]]){
@@ -65,6 +68,12 @@ async function init(){
     const button=e.target.closest('[data-action]');
     if(!button||pending)return;
     const {action,id}=button.dataset;
+    if(action==='salvageall'){
+      const bag=state.bag||[];
+      if(!bag.length||batchId(bag)!==id)return;
+      if(confirm(`Распылить весь запас? Предметов: ${bag.length}. Получишь ${batchValue(bag)} душ. Надетые вещи останутся. Отменить распыление нельзя.`))sync(action,id);
+      return;
+    }
     if(action==='salvage'){
       const item=findItem(state,Number(id));
       if(!item)return;
@@ -158,6 +167,7 @@ async function init(){
       for(let i=0;i<8;i++){
         if(action)await new Promise(r=>setTimeout(r,900));
         row=await read(path);
+        if(action==='salvageall'&&row?.patrol?.lastBatch!==serial)continue;
         if(action==='salvage'&&findItem(row?.patrol,serial))continue;
         if(!action||!row||row.patrol?.at!==state.at)break;
       }
@@ -165,6 +175,7 @@ async function init(){
       state=row?.patrol||{};
       window.dispatchEvent(new CustomEvent('patrol-state',{detail:{id,state}}));
       await draw();
+      if(action==='salvageall'&&state.lastBatch!==serial)message.textContent='Распыление запаса не подтверждено. Проверь рюкзак.';
       if(action==='salvage'&&findItem(state,serial))message.textContent='Распыление пока не подтверждено. Проверь рюкзак.';
     }catch{message.textContent='Связь прервана. Повторяем подключение…'}
     finally{

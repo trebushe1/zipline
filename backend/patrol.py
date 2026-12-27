@@ -164,6 +164,19 @@ def pace(s):
 
 
 def manage(s, action, serial):
+    if action=='salvageall':
+        bag=s.get('bag',[])
+        ids=[item['id'] for item in bag]
+        if not ids or len(set(ids))!=len(ids) or serial!='.'.join(map(str,ids)):
+            return False
+        if any(item['id'] in ids for item in s.get('gear',{}).values()):
+            return False
+        total=sum(SALVAGE[item['rarity']] for item in bag)
+        cases,s['souls']=divmod(s['souls']+total,PRICE)
+        s['cases']+=cases
+        s['bag']=[]
+        s['lastBatch']=serial
+        return True
     if action=='salvage':
         return salvage(s,serial)
     if action in ('manual','auto'):
@@ -243,8 +256,8 @@ def advance(row, action, serial, now, roll, draw=secrets.randbelow):
 
 
 async def receive(site, client, query, update, roll):
-    m = re.fullmatch(r'state=([a-f0-9]{64})&patrol=(start|tick|stop|open|equip|speed|slayer|luck|safe|risk|reset|auto|manual|salvage)&serial=([0-9]{1,12})',query)
-    if not m:
+    m = re.fullmatch(r'state=([a-f0-9]{64})&patrol=(start|tick|stop|open|equip|speed|slayer|luck|safe|risk|reset|auto|manual|salvage|salvageall)&serial=([0-9]{1,12}(?:[.][0-9]{1,12}){0,11})',query)
+    if not m or (m[2]!="salvageall" and "." in m[3]):
         return
     key = hashlib.sha256(m[1].encode()).hexdigest()
     session = await site.get(client, 'steamLogin/verified/'+key)
@@ -254,4 +267,4 @@ async def receive(site, client, query, update, roll):
     if not 0 < account < 2**32:
         return
     await update(site, client, account, lambda row: advance(
-        row, m[2], int(m[3]), int(time.time()*1000), roll))
+        row, m[2], m[3] if m[2]=="salvageall" else int(m[3]), int(time.time()*1000), roll))

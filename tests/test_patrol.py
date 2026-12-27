@@ -205,6 +205,18 @@ class Loot(unittest.TestCase):
             stash(s,dict(id=i,slot='s1',stat=1,value=4))
         self.assertEqual([x['id'] for x in s['bag']],list(range(12)))
 
+    def test_salvage_all(self):
+        items=[dict(id=i,slot='s1',stat=1,value=4,rarity=i%4) for i in range(5)]
+        s=dict(rooms=1,kills=5,seed=1,gear={'s1':items[0]},bag=items[1:],souls=499,cases=0,progress=0)
+        row=dict(item='starter',patrol=s)
+        sell=lambda r,ids:advance(r,'salvageall',ids,100,lambda:'a')
+        self.assertEqual(sell(row,'1.2.3'),row)
+        self.assertEqual(sell(row,'0.1.2.3.4'),row)
+        updated=sell(row,'1.2.3.4')
+        p=updated['patrol']
+        self.assertEqual((p['cases'],p['souls'],p['bag'],p['gear']),(1,164,[],s['gear']))
+        self.assertEqual(sell(updated,'1.2.3.4'),updated)
+
     def test_salvage(self):
         for grade,value in enumerate((10,25,50,80)):
             items=[dict(id=i,slot='s1',stat=1,value=4,rarity=grade) for i in (1,2,3)]
