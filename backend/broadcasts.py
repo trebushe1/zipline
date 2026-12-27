@@ -139,6 +139,76 @@ async def monitor(client,site,deadline):
         task.cancel()
 
 
+# The first broadcast tick contains the complete create set. Team rows delimit
+# the snapshot even when no guardians remain on either side.
+def snapshot_query():
+    tables = ["CNPC_TrooperBoss", "CNPC_Boss_Tier2", "CCitadel_Destroyable_Building", "CCitadelTeam"]
+    return " UNION ALL ".join(
+        f'SELECT tick,delta_type,{i} AS tier,"m_iTeamNum" AS team,' +
+        ('"m_iHealth"' if i<3 else '"m_nBossesMax"') + ' AS hp,' +
+        ('"m_iLane"' if i<2 else 'NULL') + ' AS lane,' +
+        ('"CBodyComponent__m_cellX" AS cx,"CBodyComponent__m_cellY" AS cy,"CBodyComponent__m_vecX" AS vx,"CBodyComponent__m_vecY" AS vy'
+         if i==2 else 'NULL AS cx,NULL AS cy,NULL AS vx,NULL AS vy') + ' FROM '+table
+        for i,table in enumerate(tables))
+
+
+def initial_buildings(rows):
+    """Infer absence only from a complete, in-progress three-lane baseline."""
+    if not rows or rows[0].get("tick",0)<1800:
+        return {}
+    teams=set()
+    seen=set()
+    for r in rows:
+        if r.get("delta_type")!="create" or r.get("tick")!=rows[0]["tick"]:
+            return {}
+        team,tier=r.get("team"),r.get("tier")
+        if tier==3:
+            if team in (2,3) and r.get("hp")==15:
+                teams.add(team)
+            continue
+        if team not in (2,3) or not isinstance(r.get("hp"),int):
+            return {}
+        side=team-2
+        if tier in (0,1):
+            lane={1:1,4:3,6:4}.get(r.get("lane"))
+            if not lane:
+                return {}
+            bit=lane+4*tier
+        elif tier==2 and all(r.get(k) is not None for k in ("cx","cy","vx","vy")):
+            sign=1 if side==0 else -1
+            x=sign*((r["cx"]-64)*512+r["vx"])
+            y=sign*((r["cy"]-64)*512+r["vy"])
+            if abs(x)>=4700 or y>=-3850:
+                continue
+            bit=10 if x<0 else 11
+        else:
+            return {}
+        if r["hp"]>0:
+            seen.add((side,bit))
+    if teams!={2,3} or not seen:
+        return {}
+    return {(side,bit):(side,bit) in seen for side in (0,1) for bit in (1,3,4,5,7,8,10,11)}
+
+
+async def baseline(client,mid):
+    rows=[]
+    async with client.stream("GET",BASE+"/demo/live/query",
+                             params={"match_id":mid,"query":snapshot_query()},timeout=12) as res:
+        res.raise_for_status()
+        async for line in res.aiter_lines():
+            if not line.startswith("data:"):
+                continue
+            r=json.loads(line[5:])
+            if not isinstance(r,dict) or not isinstance(r.get("tick"),int) or r.get("error"):
+                return {}
+            if rows and r["tick"]>rows[0]["tick"]:
+                return initial_buildings(rows)
+            rows.append(r)
+            if len(rows)>80:
+                break
+    return {}
+
+
 async def objective_feed(client,site,mid,deadline):
     """One persistent, monotonic building snapshot per live game."""
     path=f"live/objectives/{mid}"
@@ -207,7 +277,18 @@ async def objective_feed(client,site,mid,deadline):
         ' UNION ALL '.join(f'SELECT tick,{tier} AS tier,"m_iTeamNum" AS team,"m_iLane" AS lane,"m_iHealth" AS hp FROM {name}'
                            for tier,name in enumerate(("CNPC_TrooperBoss","CNPC_Boss_Tier2")))
     ]
+    async def recover():
+        while time.time()<deadline:
+            try:
+                snapshot=await asyncio.wait_for(baseline(client,mid),16)
+                for (side,bit),alive in snapshot.items():
+                    mark(side,bit,alive)
+            except Exception as exc:
+                log.debug("Building baseline %s: %s",mid,type(exc).__name__)
+            await asyncio.sleep(60 if len(states)==16 else 18)
+
     tasks=[asyncio.create_task(stream(q)) for q in queries]
+    tasks.append(asyncio.create_task(recover()))
     try:
         while time.time()<deadline:
             await changed.wait()

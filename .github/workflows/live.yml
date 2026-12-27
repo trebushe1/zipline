@@ -9,6 +9,7 @@ on:
       - backend/steam_login.py
       - backend/duels.py
       - backend/esports.py
+      - backend/broadcasts.py
       - backend/patrol.py
       - backend/live.py
       - backend/config.py
