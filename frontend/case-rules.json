@@ -1,1 +1,4 @@
-{"choiceEvery":10,"storage":200}
+{
+  "storage": 200,
+  "choiceTiers": {"20": [2, 3], "100": [1, 2, 3, 4]}
+}

@@ -10,8 +10,10 @@ SLOT_LIMIT = RULES['storage'] + 12
 STORAGE = (*range(40), *range(52, SLOT_LIMIT))
 
 
-def choice_due(opened):
-    return (opened + 1) % RULES['choiceEvery'] == 0
+def choice_tiers(opened):
+    rules = RULES['choiceTiers']
+    due = max((int(n) for n in rules if (opened + 1) % int(n) == 0), default=0)
+    return rules.get(str(due), ())
 
 
 def grant_copy(previous, item, grant_id, now):

@@ -3,7 +3,7 @@ import hashlib
 import re
 import secrets
 import time
-from .reward_stack import grant_item, choice_due
+from .reward_stack import grant_item, choice_tiers
 
 PRICE = 500
 LEASE = 45000
@@ -217,8 +217,9 @@ def advance(row, action, serial, now, roll, draw=secrets.randbelow, *, choice=No
     if action == 'open':
         if serial != state.get('opened', 0) or not state.get('cases', 0):
             return row
-        if choice_due(serial):
-            if not choice or not any(choice in tier for tier in catalog):
+        allowed = choice_tiers(serial)
+        if allowed:
+            if not choice or not any(choice in tier for i,tier in enumerate(catalog,1) if i in allowed):
                 return row
             item = choice
         elif choice is not None:

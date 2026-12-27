@@ -41,22 +41,22 @@ class Patrol(unittest.TestCase):
     def test_choice(self):
         from backend.steam_login import CASE_TIERS
         self.step('start',0)
-        self.row['patrol'].update(opened=8,cases=3)
-        key=CASE_TIERS[3][-1]
+        self.row['patrol'].update(opened=18,cases=3)
+        key=CASE_TIERS[1][-1]
         def choose(serial,key=key):
             return advance(self.row,'open',serial,10,lambda:self.fail('unexpected roll'),
                            choice=key,catalog=CASE_TIERS)
-        self.assertEqual(choose(8),self.row)
-        self.step('open',1,8)
-        for invalid in (None,'not_real'):
-            self.assertEqual(choose(9,invalid),self.row)
-        self.row=choose(9)
+        self.assertEqual(choose(18),self.row)
+        self.step('open',1,18)
+        for invalid in (None,'not_real',CASE_TIERS[0][0],CASE_TIERS[3][0]):
+            self.assertEqual(choose(19,invalid),self.row)
+        self.row=choose(19)
         self.assertEqual(self.row['patrol']['prize'],key)
         self.assertEqual(self.row['patrol']['cases'],1)
-        self.assertEqual(choose(9),self.row)
-        self.assertEqual(choose(10),self.row)
-        self.row['patrol']['opened']=19
-        self.assertEqual(choose(19)['extras'][key]['copies'],2)
+        self.assertEqual(choose(19),self.row)
+        self.assertEqual(choose(20),self.row)
+        self.row['patrol']['opened']=39
+        self.assertEqual(choose(39)['extras'][key]['copies'],2)
 
     def test_bonus_rolls(self):
         for record,expected in [(0,450),(5,325),(10,200),(100,200)]:
@@ -282,7 +282,7 @@ class CaseRequest(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(user,1)
             row.update(change(row))
         for index,key in enumerate(keys[1:],1):
-            serial=index*10-1
+            serial=index*100-1
             row['patrol'].update(opened=serial,cases=1)
             query='state='+'a'*64+f'&patrol=open&serial={serial}&choice={key}'
             await receive(site,None,query,update,None,CASE_TIERS)
@@ -292,3 +292,18 @@ class CaseRequest(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(any(40<=x.get('slot',0)<52 for x in entries))
         moved=move_stack(row,entries[-1]['claim'],40)
         self.assertEqual(moved['extras'][keys[-1]]['slot'],40)
+
+    async def test_choice_limits(self):
+        from backend.steam_login import CASE_TIERS
+        for number in (1,9,10,19,20,21,30,40,60,80,90,99,100,101,110,120,200,300):
+            allowed = (1,2,3,4) if number%100==0 else (2,3) if number%20==0 else ()
+            row=dict(item='starter',claim='0'*32,patrol=dict(opened=number-1,cases=1,progress=0))
+            for tier,keys in enumerate(CASE_TIERS,1):
+                result=advance(row,'open',number-1,100,None,choice=keys[0],catalog=CASE_TIERS)
+                if tier not in allowed:
+                    self.assertEqual(result,row)
+                else:
+                    self.assertEqual(result['patrol']['prize'],keys[0])
+                    self.assertEqual(result['patrol']['cases'],0)
+            random_result=advance(row,'open',number-1,100,lambda:CASE_TIERS[3][0])
+            self.assertEqual(random_result==row,bool(allowed))

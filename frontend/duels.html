@@ -440,11 +440,15 @@ function filler(){
 }
 function extras(counts){return counts.reduce((a,v)=>a+Math.max(0,v-1),0)}
 const el=id=>document.getElementById(id);
-const {choiceEvery,storage}=await json('case-rules.json');
+const {choiceTiers,storage}=await json('case-rules.json?v=2');
+const choiceRules=Object.entries(choiceTiers).sort(([a],[b])=>Number(a)-Number(b));
+const choiceEvery=Math.min(...Object.keys(choiceTiers));
+const allowedTiers=n=>choiceRules.findLast(([every])=>n%every===0)?.[1]||[];
+const tierRange=n=>allowedTiers(n).map(i=>['','I','II','III','IV'][i]).join(' / ');
 const capacity=storage+12;
 const reserve=Array.from({length:storage},(_,i)=>i<40?i:i+12);
-const choiceDue=()=>used&&(opened+1)%choiceEvery===0;
-el('choice-rule').textContent='Каждый '+choiceEvery+'-й кейс патруля даёт один предмет на выбор вместо случайного.';
+const choiceDue=()=>used&&allowedTiers(opened+1).length>0;
+el('choice-rule').textContent='Один предмет на выбор вместо случайного. '+choiceRules.map(([n])=>'Каждый '+n+'-й кейс — '+tierRange(n)).join(' · ')+'. Сотый кейс заменяет обычный выбор.';
 const panel=el('winter'),reel=el('w-reel'),book=el('w-book'),drop=el('w-drop');
 const openButton=el('w-open'),sound=el('w-sound');
 let owner='',state,busy=false,activeSpin=0,frame=0,audio,silent=false,storageOK=true;
@@ -493,8 +497,8 @@ function slide(x){reel.style.transform='translate3d('+(-68-136*x)+'px,0,0)'}
 let ready=false,used=false,recheck,earned=0,opened=0;
 function updateButton(){
   el('case-meter').hidden=!used;
-  el('case-meter').textContent=choiceDue()?'✦ Следующий кейс · любой предмет на выбор':
-    'Кейсы патруля · '+opened%choiceEvery+' / '+choiceEvery+' · каждый '+choiceEvery+'-й на выбор';
+  const next=opened+choiceEvery-opened%choiceEvery;
+  el('case-meter').textContent='Открыто · '+opened+'  /  '+(choiceDue()?'Следующий кейс':'Кейс №'+next)+' · выбор из тиров '+tierRange(next);
   openButton.disabled=busy||!owner||(used?!earned:!ready);
   openButton.textContent=busy?'Открываем…':used?(earned?(choiceDue()?'Выбрать предмет · ':'Открыть кейс · ')+earned:'Кейсов нет · 0'):ready?'Открыть кейс · 1':'Проверяем кейс…';
 }
@@ -777,7 +781,7 @@ function filterRewards(){
   claimChoice.disabled=true;
   info.textContent='Выбери один предмет. Спишется один кейс.';
   list.innerHTML=items.map((b,i)=>{
-    if(!b.name.toLowerCase().includes(q)||(tier!==''&&b.tier!==Number(tier)))return '';
+    if(!allowedTiers(choiceSerial+1).includes(b.tier+1)||!b.name.toLowerCase().includes(q)||(tier!==''&&b.tier!==Number(tier)))return '';
     const n=state.counts[i],it=stack(b,n);
     return `<button type="button" data-choice="${i}" style="--tone:${b.tone}" aria-pressed="false">${art(i)}${b.name}<small>${b.level}</small><small>${n?(it.next?'Ранг '+it.rank+' · '+n+'/'+it.next:'VI · максимум'):'Новый предмет'}</small></button>`;
   }).join('')||'Ничего не найдено';
@@ -873,6 +877,10 @@ openButton.onclick=()=>{
   if(!owner){el('signin').click();return}
   if(choiceDue()){
     choiceSerial=opened;
+    el('choice-title').textContent='Кейс №'+(opened+1)+' · тиры '+tierRange(opened+1);
+    for(const option of el('choice-tier').options){
+      option.hidden=option.disabled=option.value!==''&&!allowedTiers(opened+1).includes(Number(option.value)+1);
+    }
     el('choice-search').value=el('choice-tier').value='';
     filterRewards();
     chooser.showModal();
