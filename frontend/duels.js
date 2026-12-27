@@ -1,4 +1,5 @@
-import {roster,places,imagePath,sprite,perform} from './arena.js?v=10';
+import {heroGrid} from './hero-grid.js';
+import {roster,places,sprite,perform} from './arena.js?v=10';
 import {matchup,stack,describe} from './power.js?v=3';
 
 const $=id=>document.getElementById(id);
@@ -8,6 +9,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const fmt=n=>Number(n.toFixed(2)).toLocaleString('ru');
 const names=new Map();
 const responses={
+  matched:'Матч найден',drafted:'Выбор принят',invalid:'Выбор недоступен',
   queued:'Ищем соперника…',left:'Поиск отменён.',closed:'Поиск уже завершён.',
   searching:'Один из игроков уже в поиске матча.',
   selected:'Герой выбран.',sent:'Вызов отправлен. У соперника пять минут на ответ.',declined:'Вызов отклонён.',
@@ -87,7 +89,6 @@ export async function showDuels(profile,items){
   panel.hidden=true;
   let ticket=null;
   toggle.disabled=true;
-  $('fighter-choice').hidden=true;
   $('hero-picker').close();
   if(dialog.open)dialog.close();
   visibleBattle=null;
@@ -107,16 +108,16 @@ export async function showDuels(profile,items){
   box.innerHTML=`<div class="duel-row"><b id="rating"></b><span id="duel-launch"></span></div>
     <div id="duel-notice" role="status"></div><div id="duel-inbox"></div>
     <details><summary>Правила дуэлей</summary>
-      <p>Поиск матча автоматически запускает рейтинговый бой с игроком в пределах 500 MMR. Оставь профиль открытым. Прямые вызовы доступны отдельно без ограничения разницы рейтинга.</p>
+      <p>Поиск подбирает соперника в пределах 500 MMR. На запрет и выбор героя есть 30 секунд. Первые 10 секунд каждый может запретить одного героя для обоих. Если оба запрета готовы, выбор начинается сразу. Пропущенный выбор заменяется случайным доступным героем. Оставь профиль открытым. Прямые вызовы доступны отдельно без ограничения разницы рейтинга.</p>
       <p>Оба начинают со 100 HP. При принятии вызова сервер сравнивает экипировку, ранги, связки и контрпредметы. Шанс победы от 1% до 99%. Анимация показывает уже рассчитанный бой.</p>
       <p>Победа +25 MMR, поражение −25 до ближайшей достигнутой тысячи. Старт с нуля. По прямому вызову можно сыграть до трёх боёв с одним соперником за последние 24 часа. В поиске матча число встреч не ограничено. Бои из поиска не расходуют лимит прямых дуэлей. Вызов действует 5 минут.</p>
     </details>`;
   const notice=$('duel-notice');
-  const picker=$('hero-picker'),choice=$('fighter-choice'),grid=$('hero-grid');
+  const picker=$('hero-picker'),grid=$('hero-grid');
   const all=await roster;
   if(gen!==generation)return;
   const editable=me===profile;
-  let selected=0;
+
   toggle.onclick=()=>submit(ticket?'leave':'join',me,ticket?.id);
   function paintSearch(self,now){
     ticket=self.search?.until>now?self.search:null;
@@ -129,34 +130,44 @@ export async function showDuels(profile,items){
     state.textContent=ticket?'Ищем соперника… '+Math.max(0,rating-500)+'–'+(rating+500)+' MMR':
       busy?'Бой идёт':invited?'Отправлен прямой вызов':'До 500 MMR разницы';
   }
-  choice.hidden=!all.length;
-  choice.disabled=!editable;
-  picker.querySelector('button').onclick=()=>picker.close();
-  function displayHero(id){
-    if(!all.length)return;
-    const hero=all.find(h=>h.id===id)||all[profile%all.length];
-    if(selected===hero.id)return;
-    selected=hero.id;
-    choice.innerHTML=`<img alt="" src="${imagePath(hero)}"><span><small>Герой дуэлей</small><b></b></span>${editable?'<em>Сменить ↗</em>':''}`;
-    choice.querySelector('b').textContent=hero.name;
+  let draft=null,lastPoll=0;
+  picker.oncancel=e=>e.preventDefault();
+  const buttons=heroGrid(grid,all,h=>{
+    if(!draft||pending)return;
+    const action=phase();
+    if(action)submit(action,h.id,draft.id);
+  });
+  function phase(){
+    if(!draft||Date.now()>=draft.until)return null;
+    const banning=Date.now()<draft.banUntil&&Object.keys(draft.bans||{}).length<2;
+    if(banning)return draft.bans?.['u'+me]?null:'ban';
+    return draft.picks?.['u'+me]?null:'pick';
   }
-  choice.onclick=()=>{
-    if(!editable||pending)return;
-    grid.replaceChildren();
-    for(const h of all){
-      const option=document.createElement('button'),img=document.createElement('img');
-      img.alt='';img.src=imagePath(h);
-      option.type='button';option.setAttribute('aria-pressed',String(h.id===selected));
-      option.append(img,document.createTextNode(h.name));
-      option.onclick=()=>{
-        picker.close();
-        if(h.id!==selected)submit('select',String(h.id));
-      };
-      grid.append(option);
+  function renderDraft(){
+    if(!draft)return;
+    const now=Date.now(),bans=Object.values(draft.bans||{}),mine=draft.picks?.['u'+me];
+    const banning=now<draft.banUntil&&bans.length<2;
+    const left=Math.max(0,Math.ceil((draft.until-now)/1000));
+    const action=phase();
+    const name=id=>all.find(h=>h.id===id)?.name;
+    $('draft-time').textContent=left+' с';
+    $('draft-title').textContent=!left?'Подготовка боя':banning?'Запрет героя':'Выбор героя';
+    $('draft-info').textContent=!left?'Время истекло. Ждём результат…':pending?'Подтверждаем…':banning?
+      (action?'Запрети одного героя для обоих':'Ждём запрета соперника')+' · '+Math.ceil((draft.banUntil-now)/1000)+' с':
+      mine?'Твой герой — '+name(mine)+'. Ждём соперника…':'Выбери героя для этого боя. По истечении времени — случайный выбор.';
+    $('draft-bans').textContent='Запрещены · '+(bans.map(name).join(', ')||'—');
+    buttons.forEach((b,i)=>{
+      const id=all[i].id,banned=bans.includes(id);
+      b.disabled=pending||!action||banned;
+      b.classList.toggle('banned',banned);
+      b.setAttribute('aria-pressed',String(mine===id));
+    });
+    if(!picker.open){
+      document.getElementById('patrol-picker')?.close();
+      if(dialog.open)dialog.close();
+      picker.showModal();picker.scrollTop=0;
     }
-    picker.showModal();
-    grid.querySelector('[aria-pressed=true]')?.focus();
-  };
+  }
   const byKey=new Map(items.map(item=>[item.key,item]));
   async function loadGear(id){
     const row=await read(db+'/live/itemCases/'+id+'.json');
@@ -174,15 +185,18 @@ export async function showDuels(profile,items){
   }
   async function refresh(){
     if(gen!==generation||refreshing||pending)return;
-    if(document.hidden&&!ticket)return;
+    if(document.hidden&&!ticket&&!draft)return;
     refreshing=true;
     try{
       const [target,mine]=await Promise.all([read(url(profile)),me&&me!==profile?read(url(me)):null]);
       if(gen!==generation||pending)return;
-      displayHero(target?.hero);
+
       const self=(me===profile?target:mine)||{};
       const now=Date.now();
+      draft=self.draft||null;
       if(me)paintSearch(self,now);
+      if(draft){toggle.disabled=true;state.textContent='Матч найден';renderDraft();return}
+      if(picker.open)picker.close();
       if(ticket&&ticket.until-now<=25000){
         submit('renew',me,ticket.id);
         return;
@@ -227,7 +241,7 @@ export async function showDuels(profile,items){
   };
   async function submit(duel,other,id){
     if(pending||gen!==generation||!me)return;
-    pending=true;choice.disabled=true;toggle.disabled=true;
+    pending=true;renderDraft();toggle.disabled=true;
     const queueAction=['join','leave','renew'].includes(duel);
     if(duel==='join')state.textContent='Запускаем поиск…';
     if(duel==='leave')state.textContent='Отменяем поиск…';
@@ -251,8 +265,13 @@ export async function showDuels(profile,items){
       }
       throw Error();
     }catch{if(gen===generation)notice.textContent=queueAction?'Проверяем состояние поиска…':'Не удалось подтвердить действие. Проверь статус вызова.'}
-    finally{pending=false;previous='';if(gen===generation){choice.disabled=!editable;box.querySelectorAll('button').forEach(b=>b.disabled=false);refresh()}}
+    finally{pending=false;previous='';if(gen===generation){renderDraft();box.querySelectorAll('button').forEach(b=>b.disabled=false);refresh()}}
   };
-  interval=setInterval(refresh,me?5000:30000);
+  interval=setInterval(()=>{
+    if(draft)renderDraft();
+    if(Date.now()-lastPoll>=(draft||ticket?1000:me?5000:30000)){
+      lastPoll=Date.now();refresh();
+    }
+  },500);
   refresh();
 }

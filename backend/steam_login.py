@@ -230,6 +230,7 @@ async def run(site):
         chat = MatchChat()
         await chat.restore(site, client)
         await duels.publish_ladder(site, client, await site.get(client, "live/duels"))
+        draft_check = 0
         cleanup = 0
         sweep = health = 0
         while True:
@@ -257,7 +258,9 @@ async def run(site):
                             await patrol.receive(site, client, query, update_inventory, roll_item)
                             continue
                         if "&duel=" in query:
-                            await duels.receive(site, client, query, CASE_TIERS)
+                            status=await duels.receive(site, client, query, CASE_TIERS)
+                            if status=='matched':
+                                draft_check=min(draft_check,now+30000)
                             continue
                         if "&equip=" in query:
                             await move_reward(site, client, query)
@@ -282,6 +285,8 @@ async def run(site):
                         log.warning("Invalid Steam assertion or verification unavailable")
                     finally:
                         await remove(site, client, f"inbox/{key}")
+                if now>=draft_check:
+                    draft_check=await duels.expire_drafts(site,client,CASE_TIERS)
             except Exception:
                 log.exception("Steam login polling failed")
             await asyncio.sleep(2)

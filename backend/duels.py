@@ -76,7 +76,7 @@ def searching(player, now):
     return player.get('search', {}).get('until', 0) > now
 
 
-async def resolve(sender, recipient, src, dst, nonce, now, fight, *, direct):
+async def resolve(sender, recipient, src, dst, nonce, now, fight, *, direct, heroes=None):
     if any(now < p.get('busy', 0) for p in (sender, recipient)):
         return 'busy'
     # Only direct invitations share a rolling pair limit, in either direction.
@@ -85,7 +85,7 @@ async def resolve(sender, recipient, src, dst, nonce, now, fight, *, direct):
         return 'limit'
     battle = await fight(src, dst)
     winner = battle['winner']
-    battle.update(arena=secrets.randbelow(3), heroes=[fighter(src, sender), fighter(dst, recipient)], id=nonce, players=[src,dst], at=now,
+    battle.update(arena=secrets.randbelow(3), heroes=heroes or [fighter(src, sender), fighter(dst, recipient)], id=nonce, players=[src,dst], at=now,
                   before=[], after=[])
     for i, player in enumerate((sender, recipient)):
         prev = player.get('mmr', 0)
@@ -137,15 +137,58 @@ async def matchmaking(arena, actor, action, nonce, now, fight):
         me['search'] = dict(id=nonce, since=since, until=now+SEARCH_TTL)
         return 'queued'
     rival = min(candidates)[2]
-    opponent = arena[rival]
-    result = await resolve(opponent, me, int(rival[1:]), actor, secrets.token_hex(16), now, fight, direct=False)
-    if result == 'fought':
-        for player in (me, opponent):
-            player.pop('search', None)
-    return result
+    players = [int(rival[1:]), actor]
+    draft = dict(id=secrets.token_hex(16), players=players, banUntil=now+10000, until=now+30000)
+    for player in (arena[rival], me):
+        player.pop('search', None)
+        player['draft'] = draft
+    return 'matched'
+
+
+async def draft_action(arena, actor, hero, action, nonce, now, fight):
+    key=f'u{actor}'
+    draft=arena.get(key,{}).get('draft')
+    if not draft or draft['id']!=nonce or actor not in draft['players']:
+        return 'closed'
+    a,b=draft['players']
+    left,right=arena[f'u{a}'],arena[f'u{b}']
+    if left.get('draft')!=draft or right.get('draft')!=draft:
+        return 'closed'
+    bans=dict(draft.get('bans',{}))
+    picks=dict(draft.get('picks',{}))
+    if now < draft['until']:
+        banning=now<draft['banUntil'] and len(bans)<2
+        if action=='timeout':
+            return 'wait'
+        if hero not in ROSTER or (action=='ban')!=banning:
+            return 'invalid'
+        choices=bans if banning else picks
+        if key in choices or hero in bans.values():
+            return 'invalid'
+        choices[key]=hero
+        if len(picks)<2:
+            for player in (left,right):
+                player['draft']=dict(draft,bans=bans,picks=picks)
+            return 'drafted'
+    allowed=[h for h in ROSTER if h not in bans.values()]
+    heroes=[picks.get(f'u{uid}') or secrets.choice(allowed) for uid in (a,b)]
+    status=await resolve(left,right,a,b,nonce,now,fight,direct=False,heroes=heroes)
+    if status=='fought':
+        for player in (left,right):
+            player.pop('draft',None)
+    return status
 
 
 async def transition(arena, actor, other, action, nonce, now, fight):
+    if action in ('ban','pick','timeout'):
+        return await draft_action(arena,actor,other,action,nonce,now,fight)
+    if action=='patrolhero':
+        if not 0 < actor < 2**32 or other not in ROSTER:
+            return 'invalid'
+        arena.setdefault(f'u{actor}',{})['patrolHero']=other
+        return 'selected'
+    if arena.get(f'u{actor}',{}).get('draft'):
+        return 'busy'
     if action in ('join', 'leave', 'renew'):
         return await matchmaking(arena, actor, action, nonce, now, fight)
     if action == 'select':
@@ -185,7 +228,7 @@ async def transition(arena, actor, other, action, nonce, now, fight):
             or recipient.get('in', {}).get(f'u{src}') != invite):
         return 'expired'
     if action == 'accept':
-        if any(searching(p, now) for p in (sender, recipient)):
+        if any(searching(p, now) or p.get('draft') for p in (sender, recipient)):
             return 'searching'
         result = await resolve(sender, recipient, src, dst, nonce, now, fight, direct=True)
         if result != 'fought':
@@ -212,7 +255,7 @@ async def publish_ladder(site, client, arena):
 
 
 async def receive(site, client, query, catalog):
-    match = re.fullmatch(r'state=([a-f0-9]{64})&duel=(join|renew|leave|select|send|accept|decline|cancel)&other=([1-9][0-9]{0,9})&id=([a-f0-9]{32})&request=([a-f0-9]{32})', query)
+    match = re.fullmatch(r'state=([a-f0-9]{64})&duel=(join|renew|leave|select|patrolhero|ban|pick|send|accept|decline|cancel)&other=([1-9][0-9]{0,9})&id=([a-f0-9]{32})&request=([a-f0-9]{32})', query)
     if not match:
         return
     secret, action, other, nonce, request = match.groups()
@@ -221,6 +264,13 @@ async def receive(site, client, query, catalog):
     if not session or session.get('expires', 0) <= time.time()*1000:
         return
     actor = int(session['steam'])-BASE
+    status=await commit(site,client,catalog,actor,other,action,nonce)
+    await site.put(client,'steamLogin/verified/'+digest+'/duelAnswer',
+                   dict(request=request,status=status))
+    return status
+
+
+async def commit(site,client,catalog,actor,other,action,nonce):
     headers = {'Authorization': 'Bearer '+await site._token()}
     db = config.FIREBASE_DB_URL
     url = db+'/live/duels.json'
@@ -241,7 +291,7 @@ async def receive(site, client, query, catalog):
         arena = res.json() or {}
         now = int(time.time()*1000)
         status = await transition(arena, actor, int(other), action, nonce, now, fight)
-        if status not in ('sent','fought','cancelled','declined','selected','queued','left'):
+        if status not in ('sent','fought','cancelled','declined','selected','queued','left','matched','drafted'):
             break
         # Both ratings and consumption of the invitation or tickets are a single conditional commit.
         saved = await client.put(url, headers={**headers, 'if-match':res.headers['etag']},
@@ -250,7 +300,24 @@ async def receive(site, client, query, catalog):
             saved.raise_for_status()
             break
         status = 'retry'
-    await site.put(client,'steamLogin/verified/'+digest+'/duelAnswer',
-                   dict(request=request,status=status))
-    if status == 'fought':
+    if status=='fought':
         await publish_ladder(site, client, arena)
+    return status
+
+
+async def expire_drafts(site,client,catalog):
+    arena=await site.get(client,'live/duels')
+    if arena is None:
+        return 0
+    now=int(time.time()*1000)
+    deadline=now+60000
+    for uid,row in arena.items():
+        d=row.get('draft')
+        if not d or uid!=f'u{d["players"][0]}':
+            continue
+        if d['until']<=now:
+            if await commit(site,client,catalog,d['players'][0],1,'timeout',d['id'])=='retry':
+                return 0
+        else:
+            deadline=min(deadline,d['until'])
+    return deadline

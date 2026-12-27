@@ -1,3 +1,4 @@
+import {heroGrid} from './hero-grid.js';
 const read=async url=>{
   const res=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(8000)});
   if(!res.ok)throw Error();
@@ -15,7 +16,7 @@ async function init(){
   bar.id='patrol';
   bar.innerHTML=`<button id="patrol-fold" aria-expanded="false"><span>✦ Патруль</span><span id="patrol-mini">＋</span></button>
     <section hidden><canvas width="384" height="144"></canvas>
-    <div class="pat-line"><span id="patrol-hero"></span><span id="patrol-foe"></span></div>
+    <div class="pat-line"><button type="button" id="patrol-hero" aria-haspopup="dialog" aria-label="Сменить героя патруля">Выбор героя</button><span id="patrol-foe"></span></div>
     <progress max="500" value="0" aria-label="Души до кейса"></progress>
     <small role="status"></small>
     <div class="pat-line"><button id="patrol-run">Начать патруль</button><a href="profile.html#winter">К кейсу ↗</a></div>
@@ -72,6 +73,43 @@ async function init(){
     if(action==='reset'&&!confirm('Вернуться на первый этаж за постоянную прибавку к мощи?'))return;
     sync(action,Number(id));
   });
+  const heroButton=get('#patrol-hero');
+  const picker=document.createElement('dialog');
+  picker.id='patrol-picker';
+  picker.className='hero-window';
+  picker.setAttribute('aria-label','Герой патруля');
+  picker.innerHTML='<div class="hero-top"><button type="button">Закрыть</button><strong>Герой патруля</strong><p>Меняет только внешний вид героя в патруле.</p></div><div class="hero-options"></div>';
+  picker.querySelector('button').onclick=()=>picker.close();
+  const heroPath=db+'/live/duels/u'+id+'/patrolHero.json';
+  let savingHero=false;
+  async function changeHero(h){
+    picker.close();
+    if(savingHero||h.id===heroId)return;
+    savingHero=heroButton.disabled=true;
+    try{
+      const token=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
+      const request=token();
+      const body=JSON.stringify(new URLSearchParams({state:secret,duel:'patrolhero',other:h.id,id:token(),request}).toString());
+      for(const slot of new Set(request.slice(0,4))){
+        const res=await fetch(db+'/steamLogin/inbox/'+slot+'.json',{method:'PUT',body,signal:AbortSignal.timeout(8000)});
+        if(res.ok)break;
+        if(![401,403].includes(res.status))throw Error();
+      }
+      for(let i=0;i<10;i++){
+        await new Promise(r=>setTimeout(r,850));
+        if(await read(heroPath)===h.id){await draw();return}
+      }
+      throw Error();
+    }catch{message.textContent='Не удалось подтвердить смену героя.'}
+    finally{savingHero=heroButton.disabled=false}
+  }
+  heroButton.onclick=async()=>{
+    const {roster}=await import('./arena.js?v=10');
+    const buttons=heroGrid(picker.querySelector('.hero-options'),await roster,changeHero);
+    for(const b of buttons)b.setAttribute('aria-pressed',String(Number(b.dataset.hero)===heroId));
+    picker.showModal();
+    picker.querySelector('[aria-pressed=true]')?.focus();
+  };
   function paint(){
     if(!art||panel.hidden||document.hidden)return;
     const elapsed=state.active?Math.max(0,performance.now()-stamp):0;
@@ -90,10 +128,16 @@ async function init(){
     message.textContent=row?(s.bonuses&&s.kills-s.drop<=1?'Выпал кейс! · ':'')+(s.souls||0)+' / 500 душ · Кейсы: '+(s.cases||0):'Сначала открой бесплатный стартовый кейс в профиле.';
     run.hidden=!row;run.textContent=s.active?'Остановить':'Начать патруль';
     if(panel.hidden){cancelAnimationFrame(frame);return}
-    const chosen=(await read(db+'/live/duels/u'+id+'/hero.json').catch(()=>null));
-    if(!art||chosen!==heroId){
+    const {roster,imagePath}=await import('./arena.js?v=10');
+    const all=await roster;
+    const saved=await read(heroPath).catch(()=>heroId);
+    const chosen=saved??heroId??await read(db+'/live/duels/u'+id+'/hero.json').catch(()=>null);
+    const h=all.find(h=>h.id===chosen)||all[id%all.length];
+    if(!art||h.id!==heroId){
       art=await (await import('./patrol-art.js?v=6')).scene(get('canvas'),id,chosen);
-      heroId=chosen;get('#patrol-hero').textContent=art.name;
+      heroId=h.id;
+      const icon=document.createElement('img');icon.src=imagePath(h);icon.alt='';
+      heroButton.replaceChildren(icon,document.createTextNode(art.name+' ↗'));
     }
     cancelAnimationFrame(frame);paint();
   }
@@ -101,7 +145,7 @@ async function init(){
     if(pending)return;
     clearTimeout(timer);
     if(localStorage.getItem('zipline.steam')!==key||session.expires<=Date.now()){
-      bar.remove();cancelAnimationFrame(frame);return;
+      bar.remove();picker.remove();cancelAnimationFrame(frame);return;
     }
     pending=run.disabled=true;
     try{
@@ -140,7 +184,7 @@ async function init(){
   document.addEventListener('visibilitychange',()=>{cancelAnimationFrame(frame);paint()});
   if(document.getElementById('patrol'))return;
   get('a').onclick=()=>{fold.click();const target=document.getElementById('winter');if(target)target.open=true};
-  document.body.append(bar);
+  document.body.append(bar,picker);
   await sync();
   window.addEventListener('storage',e=>{if(e.key==='zipline.steam')sync()});
 }
