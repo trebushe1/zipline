@@ -1,3 +1,4 @@
+import {playImpact,prepareImpacts} from './duel-impact.js';
 import {pose,withSheet,paintPose} from './duel-frames.js?v=2';
 // Low-resolution stage. Logical pixels are kept sharp at any viewport width.
 export const places=['Университет','Мастерская','Квартал Ли'];
@@ -372,6 +373,7 @@ function puppet(c,s,t,strike,hurt,fallen,victory){
   c.restore();
 }
 export function perform(canvas,battle,actors,labels,update,finish){
+  prepareImpacts(actors);
   const c=canvas.getContext('2d'),k=battle.arena??0,bg=landscape(k);
   c.imageSmoothingEnabled=false;
   const {rect:r,line:l,oval:o,glow:g}=tools(c);
@@ -437,6 +439,7 @@ export function perform(canvas,battle,actors,labels,update,finish){
     while(landed<battle.hits.length&&t>=first+landed*period){
       const [target,damage]=battle.hits[landed++];
       hp[target]-=damage;update(landed,damage);
+      if(t-first-(landed-1)*period<160)playImpact(actors[1-target]);
     }
     if(t>=first+period*(battle.hits.length-1)+510){final();return}
     render(t,false);requestAnimationFrame(frame);

@@ -31,7 +31,7 @@ small{font-weight:normal;color:#a6c4bd}
 <script type="module">
 import {simulate} from './combat.js';
 import {matchup,stack,describe} from './power.js?v=3';
-import {sprite,perform,places} from './arena.js?v=5';
+import {sprite,perform,places} from './arena.js?v=6';
 import {fighters} from './duel-frames.js?v=2';
 const kits=[
   ['Пусто',[]],
@@ -72,6 +72,11 @@ async function play(){
     });
 }
 button.onclick=play;
-play();
+if(new URLSearchParams(location.search).get('hero')==='Celeste'){
+  picks[0].value=fighters.Celeste;preview();
+  log.textContent='Селест · со звуком';
+  button.disabled=false;button.textContent='Начать бой';
+  button.onclick=()=>{button.textContent='Ещё бой';play()};
+}else play();
 </script>
 </html>
