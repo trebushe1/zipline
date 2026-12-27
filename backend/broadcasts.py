@@ -201,9 +201,10 @@ async def baseline(client,mid):
             r=json.loads(line[5:])
             if not isinstance(r,dict) or not isinstance(r.get("tick"),int) or r.get("error"):
                 return {}
-            if rows and r["tick"]>rows[0]["tick"]:
+            if rows and r["tick"]>=rows[0]["tick"]+32:
                 return initial_buildings(rows)
-            rows.append(r)
+            if r.get("delta_type")=="create":
+                rows.append(r)
             if len(rows)>80:
                 break
     return {}
@@ -215,6 +216,7 @@ async def objective_feed(client,site,mid,deadline):
     bits=(1,3,4,5,7,8,10,11)
     old=await site.get(client,path) or {}
     states=dict(old.get("states") or {})
+    patrons=dict(old.get("patrons") or {})
     changed=asyncio.Event()
 
     def mark(side,bit,alive):
@@ -252,6 +254,15 @@ async def objective_feed(client,site,mid,deadline):
                         if team not in (2,3):
                             continue
                         side=team-2
+                        if "phase" in row:
+                            hp,maximum=row.get("hp"),row.get("maximum")
+                            if isinstance(hp,int) and isinstance(maximum,int) and maximum>0:
+                                phase=str(row["phase"])[:2]
+                                value=dict(hp=max(0,hp),maximum=maximum,phase=phase)
+                                if patrons.get("t"+str(side))!=value:
+                                    patrons["t"+str(side)]=value
+                                    changed.set()
+                            continue
                         if (row.get("bits") or 0)>255:
                             mask(side,row["bits"])
                         if "lost" in row:
@@ -270,6 +281,7 @@ async def objective_feed(client,site,mid,deadline):
             await asyncio.sleep(45)
 
     queries=[
+        'SELECT tick,"m_iTeamNum" AS team,"m_iHealth" AS hp,"m_iMaxHealth" AS maximum,"m_eAliveState" AS phase FROM CNPC_Boss_Tier3',
         'SELECT tick, objective_mask_team0 AS amber, objective_mask_team1 AS sapphire FROM ObjectiveMaskEvent',
         'SELECT tick,"m_iTeamNum" AS team,"m_nBossesAlive" AS bits FROM CCitadelTeam',
         'SELECT tick,objective_team AS team,objective_mask_change AS lost FROM BossKilledEvent',
@@ -294,7 +306,7 @@ async def objective_feed(client,site,mid,deadline):
             await changed.wait()
             await asyncio.sleep(.5)
             changed.clear()
-            if not await site.put(client,path,dict(game=mid,states=states.copy(),updated=int(time.time()))):
+            if not await site.put(client,path,dict(game=mid,states=states.copy(),patrons=patrons.copy(),updated=int(time.time()))):
                 await asyncio.sleep(10)
                 changed.set()
     finally:

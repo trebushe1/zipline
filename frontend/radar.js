@@ -49,8 +49,31 @@ function structures(root,game,db){
     }catch{}
   }
   const sides=['Hidden King','Archmother'],colors=['#ffbd52','#7be0ff'];
+  const patrons=sides.map((name,side)=>{
+    const node=document.createElement('span');
+    node.setAttribute('role','img');
+    node.style.cssText='position:absolute;left:50%;top:'+(side?7:93)+'%;transform:translate(-50%,-50%);pointer-events:auto;font:bold 12px monospace;border:1px solid;border-radius:6px;padding:3px 5px;background:#101820ef;color:'+colors[side];
+    node.textContent='♛ …';node.title=name+' · Патрон · ждём данные';
+    node.setAttribute('aria-label',node.title);
+    layer.append(node);
+    return node;
+  });
+  function showPatrons(data){
+    patrons.forEach((node,side)=>{
+      const p=data?.['t'+side];
+      if(!p||!Number.isFinite(p.hp)||!(p.maximum>0))return;
+      const weak=p.phase==='03',dead=weak&&p.hp===0;
+      const state=dead?'разрушен':weak?'ослаблен':p.hp===0?'смена фазы':p.phase==='00'?'первая фаза':'переход';
+      const percent=Math.min(100,Math.ceil(100*p.hp/p.maximum));
+      node.title=sides[side]+' · Патрон · '+state+' · '+p.hp+' / '+p.maximum+' HP';
+      node.setAttribute('aria-label',node.title);
+      node.textContent=dead?'♛ ×':(weak?'♛ II ':'♛ ')+percent+'%';
+      node.style.color=dead?'#b2b9bc':colors[side];
+      node.style.background='linear-gradient(to right,'+colors[side]+'40 '+percent+'%,transparent '+percent+'%),#101820';
+    });
+  }
   function summary(){
-    legend.textContent='♜ Guardian　◆ Walker　✦ Святилище　× Разрушено'+
+    legend.textContent='♜ Guardian　◆ Walker　✦ Святилище　♛ Патрон · II ослаблен　× Разрушено'+
       (confirmed.size<16?' · '+(attempt>1?'Подтверждено '+confirmed.size+' из 16':'Загружаем постройки…'):'');
   }
   summary();
@@ -110,6 +133,7 @@ function structures(root,game,db){
       if(closed)return;
       const snap=JSON.parse(e.data).data;
       if(!snap||Number(snap.game)!==Number(game))return;
+      showPatrons(snap.patrons);
       for(const [id,alive] of Object.entries(snap.states||{})){
         if(nodes.has(id)&&typeof alive==='boolean')mark(...id.split(':').map(Number),alive);
       }
