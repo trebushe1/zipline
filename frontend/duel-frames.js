@@ -8,7 +8,27 @@ export function pose(time,delta,attacking,hit,dead,end){
   return Math.floor(time/175)%4;
 }
 
-const files={atlas:'abrams',baba:'baba',fencer:'apollo',nano:'calico'};
+export const fighters={
+  "Abrams": "atlas",
+  "Apollo": "fencer",
+  "Baba": "baba",
+  "Bebop": "bebop",
+  "Billy": "punkgoat",
+  "Calico": "nano",
+  "Celeste": "unicorn",
+  "Deadman Danny": "deadpack",
+  "Drifter": "drifter",
+  "Dynamo": "dynamo",
+  "Graves": "necro",
+  "Grey Talon": "orion",
+  "Haze": "haze",
+  "Holliday": "astro",
+  "Infernus": "inferno",
+  "Ivy": "tengu",
+  "Kelvin": "kelvin"
+};
+const files=Object.fromEntries(Object.entries(fighters).map(([name,key])=>
+  [key,name.toLowerCase().replaceAll(' ','-')]));
 const sheets=new Map();
 export async function withSheet(actor){
   const name=files[actor.key];
