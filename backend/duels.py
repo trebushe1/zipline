@@ -76,12 +76,12 @@ def searching(player, now):
     return player.get('search', {}).get('until', 0) > now
 
 
-async def resolve(sender, recipient, src, dst, nonce, now, fight):
+async def resolve(sender, recipient, src, dst, nonce, now, fight, *, direct):
     if any(now < p.get('busy', 0) for p in (sender, recipient)):
         return 'busy'
-    # Rate at most three matches per pair in a rolling day, regardless of initiator.
+    # Only direct invitations share a rolling pair limit, in either direction.
     recent = [at for at in sender.get('pairs', {}).get(f'u{dst}', []) if at > now-86400000]
-    if len(recent) >= 3:
+    if direct and len(recent) >= 3:
         return 'limit'
     battle = await fight(src, dst)
     winner = battle['winner']
@@ -94,7 +94,8 @@ async def resolve(sender, recipient, src, dst, nonce, now, fight):
         battle['after'].append(points)
         counter = 'wins' if i == winner else 'losses'
         pairs = {k:v for k,v in player.get('pairs', {}).items() if v and v[-1] > now-86400000}
-        pairs[f'u{battle["players"][1-i]}'] = recent + [now]
+        if direct:
+            pairs[f'u{battle["players"][1-i]}'] = recent + [now]
         player[counter] = player.get(counter, 0) + 1
         player.update(mmr=points, last=battle, busy=now+max(15000, 2000+910*len(battle["hits"])), pairs=pairs)
     return 'fought'
@@ -127,8 +128,7 @@ async def matchmaking(arena, actor, action, nonce, now, fight):
         if player.get('busy', 0) > now or player.get('out', {}).get('until', 0) > now:
             continue
         gap = abs(me.get('mmr', 0) - player.get('mmr', 0))
-        recent = me.get('pairs', {}).get(rival, [])
-        if gap <= MAX_GAP and sum(at > now-86400000 for at in recent) < 3:
+        if gap <= MAX_GAP:
             candidates.append((gap, player['search']['since'], rival))
     me['lastTicket'] = nonce
     arena[key] = me
@@ -138,7 +138,7 @@ async def matchmaking(arena, actor, action, nonce, now, fight):
         return 'queued'
     rival = min(candidates)[2]
     opponent = arena[rival]
-    result = await resolve(opponent, me, int(rival[1:]), actor, secrets.token_hex(16), now, fight)
+    result = await resolve(opponent, me, int(rival[1:]), actor, secrets.token_hex(16), now, fight, direct=False)
     if result == 'fought':
         for player in (me, opponent):
             player.pop('search', None)
@@ -187,7 +187,7 @@ async def transition(arena, actor, other, action, nonce, now, fight):
     if action == 'accept':
         if any(searching(p, now) for p in (sender, recipient)):
             return 'searching'
-        result = await resolve(sender, recipient, src, dst, nonce, now, fight)
+        result = await resolve(sender, recipient, src, dst, nonce, now, fight, direct=True)
         if result != 'fought':
             return result
     elif action == 'decline':

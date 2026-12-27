@@ -146,13 +146,33 @@ class Duels(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await run(1,'renew','b',101000),'closed')
         fight.assert_not_awaited()
 
-    async def test_queue_skips_capped_pairs_and_picks_closest(self):
+    async def test_queue_includes_capped_pairs_and_picks_closest(self):
         arena = {f'u{i}':dict(mmr=mmr,search=dict(id=str(i),since=i,until=50000))
                  for i,mmr in enumerate([1100,1050,1000,1050],1)}
         arena['u5']=dict(mmr=1000,pairs={'u3':[10,20,30]})
         fight=AsyncMock(return_value={'winner':0,'hits':[[1,10]]})
         self.assertEqual(await duels.transition(arena,5,5,'join','new',10000,fight),'fought')
-        fight.assert_awaited_once_with(2,5)
+        fight.assert_awaited_once_with(3,5)
+
+    async def test_repeat_queue_and_direct_limits_are_independent(self):
+        arena={}
+        async def fight(a,b):
+            return {'winner':0,'hits':[[1,10]]}
+        async def run(a,b,action,n):
+            return await duels.transition(arena,a,b,action,str(n),n*100000,fight)
+        for n in range(1,15):
+            if 11 <= n <= 13:
+                self.assertEqual(await run(1,2,'send',n),'sent')
+                self.assertEqual(await run(2,1,'accept',n),'fought')
+            else:
+                self.assertEqual(await run(1,1,'join',n),'queued')
+                self.assertEqual(await run(2,2,'join',n),'fought')
+        self.assertEqual(arena['u1']['wins'],14)
+        self.assertEqual(arena['u2']['losses'],14)
+        self.assertEqual(arena['u1']['mmr'],350)
+        self.assertEqual(await run(2,1,'send',15),'limit')
+        self.assertEqual(await run(1,2,'send',15),'limit')
+        self.assertEqual(await run(2,1,'send',900),'sent')
 
     def test_public_ladder(self):
         self.assertEqual(duels.standings({
