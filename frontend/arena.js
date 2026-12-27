@@ -1,3 +1,4 @@
+import {pose,withSheet,paintPose} from './duel-frames.js';
 // Low-resolution stage. Logical pixels are kept sharp at any viewport width.
 export const places=['Университет','Мастерская','Квартал Ли'];
 const W=384,H=204,ground=171,ink='#120f1c';
@@ -175,7 +176,7 @@ export function sprite(h){
   if(!h)return null;
   const [fabric,edge,kind]=suits[h.key].split(' ');
   const [skin,hair,...features]=styles[h.key].split(' ');
-  return {cloth:'#'+fabric,trim:'#'+edge,kind,key:h.key,skin:'#'+skin,hair:'#'+hair,features};
+  return withSheet({cloth:'#'+fabric,trim:'#'+edge,kind,key:h.key,skin:'#'+skin,hair:'#'+hair,features});
 }
 
 // All coordinates share the body's native pixel grid. Hair sits on both sides of the collar.
@@ -408,10 +409,13 @@ export function perform(canvas,battle,actors,labels,update,finish){
       o(x,ground+2,24,4,'#0c0a18a6');r(x-13,ground+4,26,1,colors[i]);
       c.save();c.translate(x,ground-leap);c.scale(dir,1);
       if(hit&&target===i&&delta<75)c.filter='brightness(2)';
-      puppet(c,actors[i],t+i*510,punch,recoil,dead,end&&!dead);c.restore();
+      const sheet=actors[i]?.sheet;
+      if(sheet)paintPose(c,sheet,pose(t+i*510,delta,attacking,hit&&target===i,dead,end));
+      else puppet(c,actors[i],t+i*510,punch,recoil,dead,end&&!dead);
+      c.restore();
       const tag=labels[i];
       tag.style.left=(x-dir*dash*18)/W*100+'%';
-      tag.style.top=(dead?117:73-leap-(attacking?dash*19:0))/H*100+'%';
+      tag.style.top=(dead&&(end||delta>=390)?117:(sheet?52:73)-leap-(attacking?dash*19:0))/H*100+'%';
       tag.querySelector('i').style.width=hp[i]+'%';
       tag.querySelector('b').textContent=hp[i]+' HP';
     }
