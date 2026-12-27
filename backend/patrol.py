@@ -42,14 +42,28 @@ def loot_grade(kind, luck, draw):
     return None
 
 
+SALVAGE = (10,25,50,80)
+
+
 def stash(s, item):
-    bag = s.get('bag', [])
-    def same(i):
-        return i['slot']==item['slot'] and i['stat']==item['stat']
-    if any(same(i) and i['value']>=item['value'] for i in [*bag,*s.get('gear',{}).values()]):
-        return
-    keep = [i for i in bag if not same(i)]
-    s['bag'] = sorted(keep+[item],key=lambda x:-x['value'])[:12]
+    bag=s.get('bag',[])
+    if len(bag)<12:
+        s['bag']=[*bag,item]
+
+
+def salvage(s, serial):
+    gear=dict(s.get('gear',{}))
+    bag=s.get('bag',[])
+    matches=[i for i in [*bag,*gear.values()] if i['id']==serial]
+    if len(matches)!=1:
+        return False
+    item=matches[0]
+    s['bag']=[i for i in bag if i['id']!=serial]
+    s['gear']={k:i for k,i in gear.items() if i['id']!=serial}
+    cases,s['souls']=divmod(s['souls']+SALVAGE[item['rarity']],PRICE)
+    s['cases']+=cases
+    s['salvaged']=serial
+    return True
 
 
 def victory(s, draw):
@@ -150,6 +164,8 @@ def pace(s):
 
 
 def manage(s, action, serial):
+    if action=='salvage':
+        return salvage(s,serial)
     if action in ('manual','auto'):
         s['auto']=action=='auto'
     elif action=='equip':
@@ -227,7 +243,7 @@ def advance(row, action, serial, now, roll, draw=secrets.randbelow):
 
 
 async def receive(site, client, query, update, roll):
-    m = re.fullmatch(r'state=([a-f0-9]{64})&patrol=(start|tick|stop|open|equip|speed|slayer|luck|safe|risk|reset|auto|manual)&serial=([0-9]{1,12})',query)
+    m = re.fullmatch(r'state=([a-f0-9]{64})&patrol=(start|tick|stop|open|equip|speed|slayer|luck|safe|risk|reset|auto|manual|salvage)&serial=([0-9]{1,12})',query)
     if not m:
         return
     key = hashlib.sha256(m[1].encode()).hexdigest()

@@ -201,8 +201,20 @@ class Loot(unittest.TestCase):
     def test_spares(self):
         from backend.patrol import stash
         s={}
-        for value in (8,4,10,10):
-            stash(s,dict(slot='s1',stat=1,value=value))
-        self.assertEqual([x['value'] for x in s['bag']],[10])
-        stash(s,dict(slot='s1',stat=2,value=5))
-        self.assertEqual(len(s['bag']),2)
+        for i in range(13):
+            stash(s,dict(id=i,slot='s1',stat=1,value=4))
+        self.assertEqual([x['id'] for x in s['bag']],list(range(12)))
+
+    def test_salvage(self):
+        for grade,value in enumerate((10,25,50,80)):
+            items=[dict(id=i,slot='s1',stat=1,value=4,rarity=grade) for i in (1,2,3)]
+            s=dict(rooms=1,kills=3,seed=1,gear={'s1':items[0]},bag=items[1:],souls=299,cases=0,progress=0)
+            row=dict(item='starter',patrol=s)
+            updated=advance(row,'salvage',2,100,lambda:'a')
+            p=updated['patrol']
+            self.assertEqual((p['cases'],p['souls'],p['bag']),(1,value-1,[items[2]]))
+            self.assertEqual(advance(updated,'salvage',2,101,lambda:'a'),updated)
+            final=advance(updated,'salvage',1,102,lambda:'a')
+            self.assertEqual(final['patrol']['gear'],{})
+            self.assertEqual(final['patrol']['souls'],2*value-1)
+            self.assertEqual(final['item'],'starter')

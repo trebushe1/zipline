@@ -23,7 +23,7 @@ async function init(){
     <div id="pat-bonus"></div>
     <details id="pat-pack"><summary>Рюкзак патруля</summary><div id="pat-items"></div></details>
     <details><summary>Как получить кейс</summary><small>Пока сайт открыт, каждые 300 душ дают кейс профиля. Первый темп — 1 душа за 10 секунд. Каждый впервые пройденный этаж до десятого ускоряет накопление до 1 души за 9 секунд. Дополнительно каждые 12 секунд идёт независимый розыгрыш кейса. Среднее ожидание — 90 минут минус 5 минут за каждый этаж рекорда до десятого. Таймера гарантии у бонуса нет. Удача влияет только на вещи патруля.</small></details>
-    <details><summary>Правила районов</summary><small>Каждый этаж начинается с полным здоровьем. Между комнатами одного этажа урон сохраняется. Амулет лечит от фактического урона, максимум 30%. Новая экипировка действует со следующего боя. После гибели герой возрождается с полным здоровьем и трижды сражается в предыдущей комнате, затем повторяет попытку с оставшимся здоровьем. При автоэкипировке ставит вещи с большим числом бонуса после тренировок. Каждая десятая комната — босс. Гарантированных вещей нет. За победу в комнате или тренировке шанс обычной вещи 1,5%, редкой 0,4%, эпической 0,09%, легендарной 0,01%. Босс умножает шансы на 3, золотой враг — на 4. Каждое очко удачи повышает шансы на 1% от базовых, максимум на 50%. Из вещей для одного слота с одинаковым свойством сохраняется более сильная. Мощь и скорость ускоряют бой, охота вдвое эффективнее против босса. Прогресс и рюкзак сохраняются в Steam-профиле Zipline. Предметы основного инвентаря не влияют на патруль. В рюкзаке остаются 12 самых сильных запасных вещей. После босса автоматически выбираются темп и улица. Их можно поменять до следующего босса. За каждые 5 этажей перерождение даёт +5 к мощи навсегда. Все вещи, души и кейсы сохраняются.</small></details></section>`;
+    <details><summary>Правила районов</summary><small>Каждый этаж начинается с полным здоровьем. Между комнатами одного этажа урон сохраняется. Амулет лечит от фактического урона, максимум 30%. Новая экипировка действует со следующего боя. После гибели герой возрождается с полным здоровьем и трижды сражается в предыдущей комнате, затем повторяет попытку с оставшимся здоровьем. При автоэкипировке ставит вещи с большим числом бонуса после тренировок. Каждая десятая комната — босс. Гарантированных вещей нет. За победу в комнате или тренировке шанс обычной вещи 1,5%, редкой 0,4%, эпической 0,09%, легендарной 0,01%. Босс умножает шансы на 3, золотой враг — на 4. Каждое очко удачи повышает шансы на 1% от базовых, максимум на 50%. Дубли сохраняются. Распыление уничтожает выбранную вещь и добавляет души к шкале кейса. Мощь и скорость ускоряют бой, охота вдвое эффективнее против босса. Прогресс и рюкзак сохраняются в Steam-профиле Zipline. Предметы основного инвентаря не влияют на патруль. В рюкзаке 12 мест. Когда он заполнен, новые вещи не подбираются. После босса автоматически выбираются темп и улица. Их можно поменять до следующего босса. За каждые 5 этажей перерождение даёт +5 к мощи навсегда. Все вещи, души и кейсы сохраняются.</small></details></section>`;
   const get=q=>bar.querySelector(q),run=get('#patrol-run'),fold=get('#patrol-fold'),panel=get('section'),message=get('small');
   let state={},row,art,heroId,pending=false,frame=0,stamp=0,timer;
   const slots=['Клинок','Броня','Сапоги','Амулет'];
@@ -32,6 +32,9 @@ async function init(){
   const itemText=i=>slots[Number(i.slot[1])]+' · '+stats[i.stat]+' +'+i.value+(i.slot==='s3'?' · вампиризм '+Math.min(30,5+i.value)+'%':'');
   const actionButton=(a,id,label,selected=false)=>
     `<button data-action="${a}" data-id="${id}" aria-pressed="${selected}">${label}</button>`;
+  const prices=[10,25,50,80];
+  const salvage=i=>actionButton('salvage',i.id,'Распылить · +'+prices[i.rarity]);
+  const findItem=(s,id)=>[...(s?.bag||[]),...Object.values(s?.gear||{})].find(i=>i.id===id);
   function inventory(s){
     const current=Math.max(0,(s.rooms||0)-(s.farm?1:0));
     const floor=Math.floor((s.rooms||0)/10), gear=s.gear||{};
@@ -44,23 +47,29 @@ async function init(){
     const bag=s.bag||[];
     const items=slots.map((name,i)=>{
       const item=gear['s'+i];
-      return item?`<div class="quality q${item.rarity}">${itemText(item)}</div>`:`<div class="quality">${name} · пусто</div>`;
+      return item?`<div class="quality q${item.rarity}">${itemText(item)} ${salvage(item)}</div>`:`<div class="quality">${name} · пусто</div>`;
     }).join('');
     const pack=`${actionButton(s.auto===false?'auto':'manual',0,'Автоэкипировка · '+(s.auto===false?'выкл':'вкл'),s.auto!==false)}
       <small>HP <span id="pat-hp">${s.fight?.hp||100}/${s.fight?.maximum||100}</span> · Вампиризм ${s.fight?.drain||0}% · Урон ${s.fight?.attack||24} · Поражения ${s.deaths||0}</small><small>Рекорд · ${s.record||0} эт. · Бонусный кейс в среднем за ${90-5*Math.min(10,s.record||0)} мин</small><small>Надето · удача ${s.luck||0} · шанс вещи ${(2*(s.next==="boss"?3:s.next==="gold"?4:1)*(1+(s.luck||0)/100)).toFixed(2).replace(".",",")}% · мощь перерождений +${5*(s.prestige||0)}</small>
       ${items}<small>Запас · ${bag.length}/12</small>`+bag.map(i=>
-      `<div class="pat-line quality q${i.rarity}"><span>${rarity[i.rarity]}<br>${itemText(i)}</span>${actionButton('equip',i.id,'Надеть')}</div>`).join('')+
+      `<div class="pat-line quality q${i.rarity}"><span>${rarity[i.rarity]}<br>${itemText(i)}</span><div>${actionButton('equip',i.id,'Надеть')}${salvage(i)}</div></div>`).join('')+
       (floor>=5?actionButton('reset',s.choice,'Перерождение · +'+5*Math.floor(floor/5)+' к мощи'):'<small>Перерождение откроется после 5-го этажа.</small>');
     for(const [sel,html] of [['#pat-bonus',choice],['#pat-items',pack]]){
       const target=get(sel);
       if(target.innerHTML!==html)target.innerHTML=html;
     }
-    get('#pat-pack summary').textContent='Рюкзак патруля · '+bag.length+'/12';
+    get('#pat-pack summary').textContent='Рюкзак патруля · '+bag.length+'/12'+(bag.length>=12?' · Нет места для добычи':'');
   }
   bar.addEventListener('click',e=>{
     const button=e.target.closest('[data-action]');
     if(!button||pending)return;
     const {action,id}=button.dataset;
+    if(action==='salvage'){
+      const item=findItem(state,Number(id));
+      if(!item)return;
+      const worn=state.gear?.[item.slot]?.id===item.id?'Вещь надета. ':'';
+      if(!confirm(worn+rarity[item.rarity]+' · '+itemText(item)+'\nРаспылить за '+prices[item.rarity]+' душ? Вернуть вещь нельзя.'))return;
+    }
     if(action==='reset'&&!confirm('Вернуться на первый этаж за постоянную прибавку к мощи?'))return;
     sync(action,Number(id));
   });
@@ -106,12 +115,14 @@ async function init(){
       for(let i=0;i<8;i++){
         if(action)await new Promise(r=>setTimeout(r,900));
         row=await read(path);
+        if(action==='salvage'&&findItem(row?.patrol,serial))continue;
         if(!action||!row||row.patrol?.at!==state.at)break;
       }
       if(state.at!==row?.patrol?.at)stamp=performance.now()-Math.min(45000,Math.max(0,Date.now()-row?.patrol?.at||0));
       state=row?.patrol||{};
       window.dispatchEvent(new CustomEvent('patrol-state',{detail:{id,state}}));
       await draw();
+      if(action==='salvage'&&findItem(state,serial))message.textContent='Распыление пока не подтверждено. Проверь рюкзак.';
     }catch{message.textContent='Связь прервана. Повторяем подключение…'}
     finally{
       pending=run.disabled=false;
