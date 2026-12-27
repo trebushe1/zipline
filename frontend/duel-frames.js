@@ -25,10 +25,37 @@ export const fighters={
   "Holliday": "astro",
   "Infernus": "inferno",
   "Ivy": "tengu",
-  "Kelvin": "kelvin"
+  "Kelvin": "kelvin",
+  "Lady Geist": "ghost",
+  "Lash": "lash",
+  "McGinnis": "forge",
+  "Mina": "vampirebat",
+  "Mirage": "mirage",
+  "Mo & Krill": "krill",
+  "Nurse Harrow": "nurse",
+  "Paige": "bookworm",
+  "Paradox": "chrono",
+  "Pocket": "synth",
+  "Rat King": "ratking",
+  "Rem": "familiar",
+  "Seven": "gigawatt",
+  "Shiv": "shiv",
+  "Silver": "werewolf",
+  "Sinclair": "magician",
+  "Solomon": "chessmaster",
+  "The Doorman": "doorman",
+  "Venator": "priest",
+  "Victor": "frank",
+  "Vindicta": "hornet",
+  "Violet": "artist",
+  "Viscous": "viscous",
+  "Vyper": "viper",
+  "Warden": "warden",
+  "Wraith": "wraith",
+  "Yamato": "yamato"
 };
 const files=Object.fromEntries(Object.entries(fighters).map(([name,key])=>
-  [key,name.toLowerCase().replaceAll(' ','-')]));
+  [key,name.toLowerCase().replace(/[^a-z0-9]+/g,'-')]));
 const sheets=new Map();
 export async function withSheet(actor){
   const name=files[actor.key];

@@ -1,5 +1,5 @@
-import {landscape,puppet,roster,sprite} from './arena.js?v=9';
-import {paintPose} from './duel-frames.js?v=2';
+import {landscape,puppet,roster,sprite} from './arena.js?v=10';
+import {paintPose} from './duel-frames.js?v=3';
 import {monster,drawMob} from './patrol-mobs.js?v=2';
 export async function scene(canvas,id,chosen){
   const list=await roster;

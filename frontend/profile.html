@@ -132,7 +132,7 @@
   <link rel="stylesheet" href="profile-menu.css">
   <script defer src="profile-menu.js"></script>
   <link rel="stylesheet" href="patrol.css?v=3">
-  <script type="module" src="patrol.js?v=11"></script>
+  <script type="module" src="patrol.js?v=12"></script>
 </head>
 <body>
   <header class="masthead">
@@ -691,7 +691,7 @@ function sync(){
   const current=el('account').textContent.match(/^SteamID (765\d{14})$/);
   if(current){
     const uid=Number(BigInt(current[1])-76561197960265728n);
-    import('./duels.js?v=11').then(m=>m.showDuels(uid,items)).catch(()=>{
+    import('./duels.js?v=12').then(m=>m.showDuels(uid,items)).catch(()=>{
       el('duels').hidden=false;el('duels').textContent='Дуэли временно недоступны.';
     });
   }

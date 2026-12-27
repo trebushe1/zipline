@@ -92,7 +92,7 @@ async function init(){
     if(panel.hidden){cancelAnimationFrame(frame);return}
     const chosen=(await read(db+'/live/duels/u'+id+'/hero.json').catch(()=>null));
     if(!art||chosen!==heroId){
-      art=await (await import('./patrol-art.js?v=5')).scene(get('canvas'),id,chosen);
+      art=await (await import('./patrol-art.js?v=6')).scene(get('canvas'),id,chosen);
       heroId=chosen;get('#patrol-hero').textContent=art.name;
     }
     cancelAnimationFrame(frame);paint();
