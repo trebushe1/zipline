@@ -34,3 +34,8 @@
  .ladder a{gap:6px}
  .ladder th{font-size:10px;letter-spacing:0}
 }
+#pages:not([hidden]){display:flex;justify-content:center;align-items:center;gap:6px;flex-wrap:wrap;margin:22px 0}
+#pages button{min-width:36px;padding:8px;cursor:pointer;font-weight:bold}
+#pages button:hover:not(:disabled){border-color:var(--accent)}
+#pages button[aria-current]{background:var(--slab);color:white;border-color:var(--slab)}
+#pages button:disabled{opacity:.45;cursor:default}

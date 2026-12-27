@@ -22,7 +22,7 @@
 
   <link rel="stylesheet" href="profile-menu.css">
   <script defer src="profile-menu.js"></script>
-  <link rel="stylesheet" href="ladder.css">
+  <link rel="stylesheet" href="ladder.css?v=2">
 </head>
 <body>
   <header class="masthead">
@@ -69,8 +69,9 @@
     <thead><tr><th>Место</th><th>Игрок</th><th>Победы</th><th>Поражения</th><th>Винрейт</th><th>MMR ↓</th></tr></thead>
     <tbody id="rows"></tbody>
   </table>
+  <nav id="pages" aria-label="Страницы ладдера" hidden></nav>
   <p id="empty" hidden></p>
   <p class="note">В ладдер попадают игроки после первой рейтинговой дуэли. При равном MMR место делится. Пробные бои не учитываются.</p>
 </main>
-<script type="module" src="ladder.js"></script>
+<script type="module" src="ladder.js?v=2"></script>
 </body></html>
