@@ -134,61 +134,141 @@ function landscape(k){
   return bg;
 }
 
-// Palette, trim, silhouette, portrait framing and direction for the local roster.
+// Palette, trim, silhouette, body proportions for the local roster.
 const suits={
- atlas:'30466c cce7dc heavy 82',fencer:'893041 f8dec4 coat 80',baba:'6e2b51 ce4242 robe 83',
- bebop:'bd5c2c 83d3dc bot 80',punkgoat:'372836 d8ba74 heavy 86',nano:'352859 a2a4d8 coat 84 flip',
- unicorn:'8557b9 f9a9d2 robe 86',deadpack:'cc8f29 ffde77 heavy 78',drifter:'8d2023 e05a44 coat 82',
- dynamo:'475992 ffb850 bot 69',necro:'303c36 9fdcaf robe 90',orion:'8f5e38 c9e0ca coat 72',
- haze:'49375c ffa84b slim 69',astro:'ab6328 ffc360 coat 82 flip',inferno:'a23628 fbaa49 coat 82',
- tengu:'79432b bd9b51 wings 87',kelvin:'336583 e2ffd9 heavy 84',ghost:'24423c bce0b1 robe 83',
- lash:'3e5b7a e1b579 heavy 75 flip',forge:'345785 ff9b4e heavy 78',vampirebat:'392444 e85e75 wings 81',
- mirage:'3a2855 e6bd78 coat 74 flip',krill:'663e31 c29e67 heavy 90',nurse:'637878 eeead3 coat 72',
- bookworm:'ad5e34 ead697 robe 74',chrono:'8a3545 f0dfcc coat 68',synth:'52523e ffd16a coat 76',
- ratking:'624736 d5b16b robe 91',familiar:'4258a9 91d3f0 robe 80',gigawatt:'185254 ffe865 bot 85',
- shiv:'883722 f0ece0 coat 81 flip',werewolf:'914526 dcb994 tail 82',magician:'493376 b29dff coat 91',
- chessmaster:'235059 d6aa76 coat 80',doorman:'923139 e1b25f coat 75 flip',priest:'353445 ba6649 heavy 77',
- frank:'37373b 98e667 heavy 87',hornet:'463e83 a3b1ff robe 77 flip',artist:'284b87 f28165 slim 76',
- viscous:'239637 90ef55 slime 80',viper:'497229 ff9d32 tail 77 flip',warden:'314b72 e8b75b heavy 77',
- wraith:'823b76 f5ddda coat 79 flip',yamato:'57374e f49056 robe 87'
+ atlas:'30466c cce7dc heavy',fencer:'893041 f8dec4 coat',baba:'6e2b51 ce4242 robe',
+ bebop:'bd5c2c 83d3dc bot',punkgoat:'372836 d8ba74 heavy',nano:'352859 a2a4d8 coat',
+ unicorn:'8557b9 f9a9d2 robe',deadpack:'cc8f29 ffde77 heavy',drifter:'8d2023 e05a44 coat',
+ dynamo:'475992 ffb850 bot',necro:'303c36 9fdcaf robe',orion:'8f5e38 c9e0ca coat',
+ haze:'49375c ffa84b slim',astro:'ab6328 ffc360 coat',inferno:'a23628 fbaa49 coat',
+ tengu:'79432b bd9b51 wings',kelvin:'336583 e2ffd9 heavy',ghost:'24423c bce0b1 robe',
+ lash:'3e5b7a e1b579 heavy',forge:'345785 ff9b4e heavy',vampirebat:'392444 e85e75 wings',
+ mirage:'3a2855 e6bd78 coat',krill:'663e31 c29e67 heavy',nurse:'637878 eeead3 coat',
+ bookworm:'ad5e34 ead697 robe',chrono:'8a3545 f0dfcc coat',synth:'52523e ffd16a coat',
+ ratking:'624736 d5b16b robe',familiar:'4258a9 91d3f0 robe',gigawatt:'185254 ffe865 bot',
+ shiv:'883722 f0ece0 coat',werewolf:'914526 dcb994 tail',magician:'493376 b29dff coat',
+ chessmaster:'235059 d6aa76 coat',doorman:'923139 e1b25f coat',priest:'353445 ba6649 heavy',
+ frank:'37373b 98e667 heavy',hornet:'463e83 a3b1ff robe',artist:'284b87 f28165 slim',
+ viscous:'239637 90ef55 slime',viper:'497229 ff9d32 tail',warden:'314b72 e8b75b heavy',
+ wraith:'823b76 f5ddda coat',yamato:'57374e f49056 robe'
 };
 export const roster=fetch('heroes/index.json').then(r=>r.json()).then(data=>data.heroes.filter(h=>h.icon)).catch(()=>[]);
 export const imagePath=h=>'heroes/icons/'+encodeURIComponent(h.icon);
-const sprites=new Map();
+const styles={
+ atlas:'577795 192537 horns specs',fencer:'ac6145 512a29 horns curl',baba:'d68f76 e2cabc scarf specs',
+ bebop:'b35e2d 3e3435 lens',punkgoat:'433344 181622 horns ridge',nano:'95698d 2e223a ears bob',
+ unicorn:'c5acf9 9680ea horn long',deadpack:'a76643 442634 goggles',drifter:'99443c 282031 cap beard',
+ dynamo:'292033 241e31 orb',necro:'d4dbca f1eee5 buns bob',orion:'a76744 f4dcc0 band long',
+ haze:'25192f 151125 flame',astro:'edb184 854532 hat braid',inferno:'4b3031 f48b33 hat flame',
+ tengu:'837278 362939 ears goggles',kelvin:'e3a077 c05b37 beard wave',ghost:'91b097 d0dfc9 wave bun',
+ lash:'db8f60 432433 pomp moustache',forge:'f0b592 a93030 band bun',vampirebat:'caa1a4 251d38 bob bangs',
+ mirage:'ab6545 202039 turban beard',krill:'ad8469 49352e snout',nurse:'eabbaa 773f35 cap bob',
+ bookworm:'f3b77b cb572c curl specs',chrono:'181421 100e1a mask',synth:'edc59d 382a22 cap bangs',
+ ratking:'ac7561 704636 ears snout',familiar:'191a31 404e9a ears hood',gigawatt:'262036 161626 halo',
+ shiv:'c06845 28202b pomp sideburn',werewolf:'f2b297 f5d6b3 ears long',magician:'af9acd 29243e top beard',
+ chessmaster:'865042 d8d6cb curl beard',doorman:'d48a63 39232b cap',priest:'ba775e 211e32 beard wave',
+ frank:'a5aa7c 24202c long scar',hornet:'97a9f8 8b86df long bangs',artist:'fec4ae 202045 beret bob',
+ viscous:'43be4a 145f39 blob',viper:'afba4c 907b27 snout crest',warden:'a9704f 332336 cap moustache',
+ wraith:'90506b 382339 hat bob',yamato:'ce93ac 3c2b56 crest long'
+};
 export function sprite(h){
-  if(!h)return Promise.resolve(null);
-  if(sprites.has(h.id))return sprites.get(h.id);
-  const [fabric,edge,kind,crop,flip]=(suits[h.key]||'416786 edbd77 coat 80').split(' ');
-  const task=(async()=>{
-    const img=new Image();img.src=imagePath(h);await img.decode();
-    const head=document.createElement('canvas');head.width=40;head.height=39;
-    const c=head.getContext('2d',{willReadFrequently:true});
-    const height=img.height*Number(crop)/100;
-    const width=Math.min(38,round(img.width*36/height));
-    if(flip){c.translate(40,0);c.scale(-1,1)}
-    c.imageSmoothingQuality='high';
-    c.drawImage(img,0,0,img.width,height,(40-width)>>1,1,width,36);
-    c.resetTransform();
-    const data=c.getImageData(0,0,40,39),d=data.data;
-    const pixels=new Uint8ClampedArray(d);
-    for(let i=0;i<d.length;i+=4){
-      const x=(i/4)%40,y=Math.floor(i/160);
-      if(pixels[i+3]<120 || (y>29&&Math.abs(x-20)>18-(y-29)*1.6)){
-        d[i+3]=0;continue;
-      }
-      d[i+3]=255;
-      for(let j=0;j<3;j++)d[i+j]=Math.max(14,round((pixels[i+j]*1.12-9)/22)*22);
-    }
-    const alpha=d.slice();
-    for(let i=0;i<d.length;i+=4)if(!alpha[i+3]&&[-160,160,4,-4].some(dx=>alpha[i+dx+3]))d.set([23,16,30,255],i);
-    c.putImageData(data,0,0);
-    return {head,cloth:'#'+fabric,trim:'#'+edge,kind,key:h.key};
-  })().catch(()=>null);
-  sprites.set(h.id,task);return task;
+  if(!h)return null;
+  const [fabric,edge,kind]=suits[h.key].split(' ');
+  const [skin,hair,...features]=styles[h.key].split(' ');
+  return {cloth:'#'+fabric,trim:'#'+edge,kind,key:h.key,skin:'#'+skin,hair:'#'+hair,features};
 }
 
+// All coordinates share the body's native pixel grid. Hair sits on both sides of the collar.
+function face(c,s,back){
+  const {rect:r,line:l,oval:o}=tools(c);
+  const {skin,hair,features,cloth,trim,key}=s;
+  const has=x=>features.includes(x),shadow='#32152b59',shine='#fff9c866';
+  const rim=(x,y,a,b,color)=>{o(x,y,a+1,b+1,ink);o(x,y,a,b,color)};
+  const silver=key==='werewolf';
+  if(back){
+    if(has('long')||has('bob')||has('braid')){
+      const n=has('bob')?7:15;
+      rim(-4,-7,7,9,hair);
+      for(const d of [-1,1]){
+        const x=d<0?-8:7;
+        for(let j=0;j<n;j++){
+          const a=x+round(1.6*Math.sin(j*.55))+d*round(j/5);
+          r(a-4,-9+j,8,2,ink);r(a-3,-9+j,6,2,hair);r(a-2,-9+j,3,1,shadow);r(a+2,-9+j,1,1,shine);
+        }
+      }
+    }
+    if(has('bun')||has('buns'))rim(-7,-16,5,5,hair);
+    if(has('buns'))rim(6,-16,4,4,hair);
+    return;
+  }
+  if(['lens','orb','mask','halo','blob','hood'].some(has)){
+    if(has('halo')){rim(0,-11,14,2,trim);r(-12,-11,25,1,ink)}
+    rim(0,-10,9,10,has('blob')?skin:cloth);rim(2,-10,7,8,skin);
+    if(has('hood')){l(-9,-16,-12,-23,3,cloth);l(6,-16,9,-23,3,cloth)}
+    if(has('mask')){l(0,-16,4,-12,2,'#ee5587');l(4,-11,0,-6,2,'#ee5587')}
+    else if(has('lens')){rim(5,-10,5,5,'#468692');o(6,-11,2,2,'#d4fffc')}
+    else for(const x of [0,6])o(x,-10,1,2,has('blob')?ink:'#fffcd2');
+    l(-6,-15,-3,-18,1,shine);return;
+  }
+  const broad=['atlas','lash','frank','krill','kelvin'].includes(key);
+  const width=broad?9:7;
+  rim(0,-11,width+1,9,hair);
+  rim(2,-9,width,8,skin);o(3,-4,width-2,4,skin);
+  r(-width+1,-13,5,10,shadow);r(0,-3,6,2,shadow);
+  o(-5,-7,2,2,skin);r(-6,-8,2,2,shadow);
+  for(const x of [0,6]){
+    r(x-1,-10,3,3,'#fff2dc');r(x,-10,2,3,ink);
+    r(x-2,-11,4,1,ink);r(x-2,-13,4,1,hair);
+    r(x-1,-7,2,1,shadow);
+    if(has('specs')||has('goggles')){
+      rim(x,-9,3,2,has('specs')?'#8f8795':'#e45727');r(x-2,-10,2,1,'#fff6dc');
+    }
+  }
+  r(4,-7,1,2,shine);r(2,-4,4,1,'#823e43');
+  if(has('beard')||has('moustache')){
+    if(has('beard')){o(2,-2,6,4,hair);l(-5,-7,-3,-1,3,hair);r(0,0,4,1,shine)}
+    l(3,-5,-2,-3,2,hair);l(4,-5,9,-4,2,hair);
+  }
+  if(has('snout')){rim(8,-5,5,3,skin);o(11,-6,2,1,ink)}
+  if(has('scar'))l(0,-13,-2,-5,1,'#873935');
+  if(has('sideburn'))l(-6,-13,-3,-3,3,hair);
+  if(has('pomp')||has('wave')||has('curl')||silver){
+    for(let i=0;i<4;i++){const y=(has('pomp')?-21:-18)+(i%2);o(-6+i*4,y,4,has('pomp')?6:3,hair);r(-8+i*4,y-2,4,1,shine)}
+  }
+  if(has('flame')||has('crest')||has('ridge')){
+    for(let j=0;j<4;j++)l(-6+j*3,-16,-10+j*4,-22-j%2*4,3,hair);
+  }
+  if(has('horn'))l(2,-16,5,-27,2,'#efd2ff');
+  if(has('ears')||has('horns')){
+    for(const d of [-1,1]){
+      const x=d*8;
+      l(x,-14,x+d*3,-21,3,ink);l(x,-15,x+d*2,-19,1,has('horns')?trim:'#c28c86');
+    }
+  }
+  if(has('long')||has('bob')||has('bangs')){
+    l(-7,-15,-7,-5,4,hair);l(-6,-6,-9,-1,3,hair);
+    l(-8,-14,-8,-7,1,shine);
+    l(0,-18,-5,-12,3,hair);l(2,-18,8,-14,3,hair);
+    if(silver){
+      for(const d of [-1,1])for(let i=0;i<3;i++){
+        const x=d*(8+i);
+        l(x,-8+i*4,x+d*3,-4+i*4,3,hair);
+        l(x+d*3,-4+i*4,x+d,-1+i*4,2,hair);
+        r(x,-6+i*4,2,1,shine);
+      }
+    }
+  }
+  if(has('band')||has('scarf')||has('turban')){o(0,-16,9,has('turban')?4:2,cloth);r(-8,-16,16,1,trim)}
+  if(['cap','hat','top','beret'].some(has)){
+    const col=key==='artist'?'#d82d3d':key==='nurse'?trim:cloth;
+    rim(-1,-18,9,4,col);if(has('top'))r(-9,-27,17,11,hair);
+    r(-9,-17,17,2,trim);r(-10,-15,22,2,ink);
+    if(has('hat')||has('top'))l(-14,-16,14,-14,2,col);
+    if(has('beret'))o(-7,-20,6,3,col);
+  }
+}
 function puppet(c,s,t,strike,hurt,fallen,victory){
-  const {head,cloth,trim,kind,key}=s||{cloth:'#527580',trim:'#f9ba6c',kind:'coat'};
+  const {cloth,trim,kind,key}=s||{cloth:'#527580',trim:'#f9ba6c',kind:'coat'};
   const {rect:r,line:l,oval:o}=tools(c);
   const is=(...keys)=>keys.includes(key);
   const bot=kind==='bot',big=bot||kind==='heavy',silver=key==='werewolf';
@@ -255,6 +335,7 @@ function puppet(c,s,t,strike,hurt,fallen,victory){
     panel(-45,hem,-8,7,-16,11,cloth);l(-15,hem,11,hem,1,trim);
     l(-4,-41,-9,hem-2,2,shade);l(5,-40,8,hem-2,1,light);
   }
+  if(s){c.save();c.translate(2,-63);face(c,s,true);c.restore()}
   const muscle=is('lash','punkgoat','shiv','frank'),arm=bot?6:big?5:3;
   const sleeve=muscle?skin:cloth;
   function hand(x,y){
@@ -276,9 +357,9 @@ function puppet(c,s,t,strike,hurt,fallen,victory){
   }
   r(-w+1,-44,2*w-1,4,ink);r(1,-44,5,4,trim);r(2,-43,3,2,leather);
   if(silver||is('viper','haze')){l(-8,-42,-9,-33,1,'#9bacc9');l(-9,-33,-3,-41,1,'#ccd5eb')}
-  const size=wide?29:small?32:big?27:24;
-  if(head)c.drawImage(head,round(2-size/2+strike*2-hurt*3),-61-size,size,size);
-  else{o(1,-72,10,12,ink);r(2,-76,9,3,trim)}
+  if(s){
+    c.save();c.translate(2,-63);r(-3,-3,8,5,s.skin);face(c,s,false);c.restore();
+  }
   const low=guard||is('drifter','wraith','astro','priest','orion');
   const fx=victory?-16:round((low?-10:5)*(1-strike)+strike*39);
   const fy=victory?-82:round((low?-36:-54)*(1-strike)-strike*55);
