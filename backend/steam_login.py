@@ -225,6 +225,7 @@ async def run(site):
         from .match_chat import MatchChat
         chat = MatchChat()
         await chat.restore(site, client)
+        await duels.publish_ladder(site, client, await site.get(client, "live/duels"))
         cleanup = 0
         sweep = health = 0
         while True:

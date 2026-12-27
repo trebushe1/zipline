@@ -1,0 +1,36 @@
+.ladder{padding-bottom:64px}
+.counts{border-left:4px solid var(--slab);padding-left:16px;display:grid;gap:6px}
+.counts strong{font-size:23px}
+.counts small,.note,#status{color:var(--muted)}
+.ladder-tools{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:16px;font-size:14px}
+.ladder input,.ladder button{background:var(--card);border:1px solid var(--line-2);color:var(--ink);padding:11px 14px;font:inherit;max-width:100%}
+.ladder input:focus{outline:2px solid var(--accent)}
+.ladder table{border-collapse:collapse;width:100%;background:var(--card);font-variant-numeric:tabular-nums}
+.ladder :is(th,td){text-align:right;padding:15px 20px;border-bottom:1px solid var(--line)}
+.ladder th{color:var(--card);background:var(--ink);font-size:12px;text-transform:uppercase;letter-spacing:.06em}
+.ladder th:last-child{background:var(--slab);color:white}
+.ladder :is(td,th):first-child{width:7%;text-align:center}
+.ladder :is(td,th):nth-child(2){text-align:left;width:42%}
+.ladder td:last-child{font-size:22px;font-weight:bold;color:var(--accent);background:var(--green-wash)}
+.ladder a{display:flex;align-items:center;gap:12px;color:inherit;text-decoration:none;font-weight:bold;overflow-wrap:anywhere}
+.ladder a:hover{color:var(--accent);text-decoration:underline}
+.ladder img{width:42px;height:42px;border-radius:50%;object-fit:cover}
+.ladder tbody tr:hover{background:var(--green-wash)}
+.ladder td:first-child b{display:inline-block;min-width:32px;padding:5px}
+.ladder [data-rank="1"] b{background:#eebd60;color:#231708}
+.ladder [data-rank="2"] b{background:#bdc9cd;color:#15232b}
+.ladder [data-rank="3"] b{background:#bd7950;color:#1c0c06}
+.note{font-size:14px;line-height:1.55}
+.ladder td small{display:none}
+@media(max-width:740px){
+ .ladder .page-title{gap:18px}
+ .counts{display:flex;align-items:center;gap:14px}
+ .counts strong{font-size:16px}
+ .ladder :is(td,th){padding:12px 5px;font-size:12px}
+ .ladder :is(td,th):is(:nth-child(3),:nth-child(4)){display:none}
+ .ladder td small{display:block;color:var(--muted);margin-top:5px}
+ .ladder td:last-child{font-size:16px}
+ .ladder img{width:30px;height:30px}
+ .ladder a{gap:6px}
+ .ladder th{font-size:10px;letter-spacing:0}
+}

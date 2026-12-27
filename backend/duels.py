@@ -199,6 +199,18 @@ async def transition(arena, actor, other, action, nonce, now, fight):
     return {'accept':'fought', 'cancel':'cancelled', 'decline':'declined'}[action]
 
 
+def standings(arena):
+    """Only public scores of players with settled, rated matches."""
+    return {uid: {key: player.get(key, 0) for key in ('mmr', 'wins', 'losses')}
+            for uid, player in arena.items() if re.fullmatch(r'u[1-9][0-9]*', uid)
+            and player.get('wins', 0) + player.get('losses', 0) > 0}
+
+
+async def publish_ladder(site, client, arena):
+    if arena is not None:
+        await site.put(client, 'live/ladder', {'version': 1, 'players': standings(arena)})
+
+
 async def receive(site, client, query, catalog):
     match = re.fullmatch(r'state=([a-f0-9]{64})&duel=(join|renew|leave|select|send|accept|decline|cancel)&other=([1-9][0-9]{0,9})&id=([a-f0-9]{32})&request=([a-f0-9]{32})', query)
     if not match:
@@ -240,3 +252,5 @@ async def receive(site, client, query, catalog):
         status = 'retry'
     await site.put(client,'steamLogin/verified/'+digest+'/duelAnswer',
                    dict(request=request,status=status))
+    if status == 'fought':
+        await publish_ladder(site, client, arena)

@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Zipline — Ладдер PvP</title>
+  <meta name="description" content="Рейтинг игроков Zipline по результатам дуэлей.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Anonymous+Pro:ital,wght@0,400;0,700;1,400;1,700&display=swap" rel="stylesheet">
+  <link rel="icon" href="assets/icon.png" type="image/png">
+  <meta name="theme-color" content="#ebebe9">
+  <link rel="stylesheet" href="styles.css">
+  <script>
+    // Pick the theme before first paint: saved choice, else the system setting.
+    (() => {
+      let t;
+      try { t = localStorage.getItem("theme"); } catch {}
+      document.documentElement.dataset.theme = t || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    })();
+  </script>
+
+  <link rel="stylesheet" href="profile-menu.css">
+  <script defer src="profile-menu.js"></script>
+  <link rel="stylesheet" href="ladder.css">
+</head>
+<body>
+  <header class="masthead">
+    <div class="wrap masthead-inner">
+      <a class="brand" href="changes.html" aria-label="Zipline — Изменения">
+        <img class="brand-logo day" src="assets/logo.png" alt="Zipline" width="560" height="263">
+        <img class="brand-logo night" src="assets/logo-white.png" alt="Zipline" width="420" height="151">
+        <span class="brand-tag">Deadlock<br>новости и разведка</span>
+      </a>
+      <div class="masthead-end">
+        <nav class="nav" aria-label="Разделы">
+          <a class="nav-link" href="changes.html">Изменения</a>
+          <a class="nav-link" href="heroes.html">Герои</a>
+          <a class="nav-link" href="tierlist.html">Тир-лист</a>
+          <a class="nav-link" href="items.html">Предметы</a>
+          <a class="nav-link" href="meta.html">Мета</a>
+          <a class="nav-link" href="esports.html">Киберспорт</a>
+          <div class="profile-menu current"><a class="nav-link" href="profile.html">Профиль</a>
+            <button type="button" aria-label="Меню профиля" aria-expanded="false" aria-controls="profile-links">⌄</button>
+            <div id="profile-links"><a href="ladder.html" aria-current="page">Ладдер</a></div>
+          </div>
+        </nav>
+        <button class="theme-toggle" id="theme-toggle" type="button" role="switch" aria-checked="false" aria-label="Ночная тема">
+          <span class="t-day"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="currentColor" stroke-width="2"/></svg>День</span>
+          <span class="t-night"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="currentColor"/></svg>Ночь</span>
+        </button>
+      </div>
+    </div>
+    <div class="cable" aria-hidden="true"><span class="cable-rider"></span></div>
+  </header>
+
+<main class="wrap ladder">
+  <section class="page-title">
+    <div><p class="eyebrow">Zipline / Дуэли</p>
+    <h1><span class="tag tag-ink">Ладдер</span><span class="tag tag-paper">PvP</span></h1></div>
+    <div class="counts"><strong id="count">—</strong><small id="games">Рейтинговые бои</small></div>
+  </section>
+  <div class="ladder-tools">
+    <input id="find" type="search" aria-label="Поиск игрока" placeholder="Ник или ID игрока">
+    <span id="status" role="status">Загружаем рейтинг…</span>
+    <button id="retry" hidden>Повторить</button>
+  </div>
+  <table aria-label="Рейтинг участников дуэлей">
+    <thead><tr><th>Место</th><th>Игрок</th><th>Победы</th><th>Поражения</th><th>Винрейт</th><th>MMR ↓</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+  <p id="empty" hidden></p>
+  <p class="note">В ладдер попадают игроки после первой рейтинговой дуэли. При равном MMR место делится. Пробные бои не учитываются.</p>
+</main>
+<script type="module" src="ladder.js"></script>
+</body></html>

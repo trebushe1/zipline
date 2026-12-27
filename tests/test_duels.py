@@ -153,3 +153,10 @@ class Duels(unittest.IsolatedAsyncioTestCase):
         fight=AsyncMock(return_value={'winner':0,'hits':[[1,10]]})
         self.assertEqual(await duels.transition(arena,5,5,'join','new',10000,fight),'fought')
         fight.assert_awaited_once_with(2,5)
+
+    def test_public_ladder(self):
+        self.assertEqual(duels.standings({
+            'u1': {'wins':1, 'mmr':25, 'last':{'players':[1,2]}},
+            'u2': {'losses':1, 'mmr':0, 'in':{'u1':{}}},
+            'u3': {'hero':6}, 'u4': {'search':{}},
+        }), {'u1': {'mmr':25,'wins':1,'losses':0},'u2': {'mmr':0,'wins':0,'losses':1}})
