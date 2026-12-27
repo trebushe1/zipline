@@ -11,7 +11,7 @@ from urllib.parse import parse_qsl
 import httpx
 
 from . import config, duels, patrol
-from .reward_stack import grant_item, move_stack
+from .reward_stack import grant_item, move_stack, SLOT_LIMIT
 
 log = logging.getLogger("zipline.login")
 ENDPOINT = "https://steamcommunity.com/openid/login"
@@ -171,9 +171,9 @@ async def claim_starter(site, client, query):
 
 
 async def move_reward(site, client, query):
-    """0..39 chest, 40..51 equipment. Only move an issued reward."""
-    match = re.fullmatch(r"state=([0-9a-f]{64})&equip=([0-9a-f]{32})&slot=([0-9]{1,2})", query)
-    if not match or int(match[3]) >= 52:
+    """40..51 equipment, remaining slots chest. Only move an issued reward."""
+    match = re.fullmatch(r"state=([0-9a-f]{64})&equip=([0-9a-f]{32})&slot=([0-9]{1,3})", query)
+    if not match or int(match[3]) >= SLOT_LIMIT:
         return
     digest = hashlib.sha256(match[1].encode()).hexdigest()
     session = await site.get(client, "steamLogin/verified/" + digest)
@@ -255,7 +255,7 @@ async def run(site):
                         continue
                     try:
                         if "&patrol=" in query:
-                            await patrol.receive(site, client, query, update_inventory, roll_item)
+                            await patrol.receive(site, client, query, update_inventory, roll_item, CASE_TIERS)
                             continue
                         if "&duel=" in query:
                             status=await duels.receive(site, client, query, CASE_TIERS)

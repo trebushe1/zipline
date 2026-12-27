@@ -47,7 +47,7 @@ class SteamLogin(unittest.IsolatedAsyncioTestCase):
         from unittest.mock import patch
         query = urlencode(dict(state=self.state, equip="b"*32, slot=51))
         with patch.object(login, "update_inventory", new_callable=AsyncMock) as update:
-            for bad in (query+"&owner=1", query.replace(self.state, "c"*64), query.replace("51","52")):
+            for bad in (query+"&owner=1", query.replace(self.state, "c"*64), query.replace("slot=51","slot=212")):
                 await login.move_reward(site, None, bad)
             update.assert_not_awaited()
             await login.move_reward(site, None, query)

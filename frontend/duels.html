@@ -133,6 +133,24 @@
   <script defer src="profile-menu.js"></script>
   <link rel="stylesheet" href="patrol.css?v=4">
   <script type="module" src="patrol.js?v=15"></script>
+<style>
+#case-meter{text-align:center;color:#ffda8b;font-weight:bold;margin:10px auto}
+#reward-picker{width:min(820px,96vw);height:min(740px,92dvh);padding:16px;border:1px solid #987947;border-radius:12px;background:#102725;color:#fff4d7;box-sizing:border-box}
+#reward-picker[open]{display:flex;flex-direction:column;gap:12px}
+#reward-picker::backdrop{background:#050e12db}
+#reward-picker header,#reward-picker footer,#reward-picker form{display:flex;align-items:center;gap:8px;justify-content:space-between}
+#reward-picker input,#reward-picker select,#reward-picker button{font:inherit;border:1px solid #54716a;border-radius:6px;padding:9px;color:inherit;background:#203e38;min-width:0}
+#reward-picker input{flex:1}
+#reward-picker button{cursor:pointer}
+#reward-picker button:disabled{opacity:.55;cursor:default}
+#reward-picker #claim-choice{background:#ffcf77;color:#241e10;font-weight:bold;flex:none}
+#rewards{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:7px;overflow:auto;align-content:start;flex:1}
+#rewards button{display:flex;flex-direction:column;align-items:center;gap:5px;font:700 13px/1.2 monospace}
+#rewards button:is(:hover,[aria-pressed=true]){border-color:#ffd37c;background:#59492c}
+#rewards img{width:50px;height:50px;border-radius:6px}
+#rewards small{color:var(--tone)}
+#choice-info{font-size:13px;overflow-wrap:anywhere}
+</style>
 </head>
 <body>
   <header class="masthead">
@@ -200,11 +218,12 @@
       <button id="w-open" disabled>Войди через Steam</button>
       <button id="w-sound" aria-pressed="true">Звук включён</button>
     </div>
+    <p id="case-meter" hidden></p>
     <p id="w-count"></p>
     <details class="w-info"><summary>Шансы и правила</summary>
       <p>800 душ — 70% · 1 600 — 23% · 3 200 — 6% · 6 400 — 1%. Внутри тира шансы равны. Только стандартный магазин.</p>
-      <p>Стартовый кейс выдаётся один раз. Дополнительные кейсы приносит патруль. Повторы автоматически усиливают предмет в той же ячейке. Ранги I–VI требуют 1, 2, 4, 8, 16 и 32 копии. Каждый ранг сверх первого даёт +20% от базовой силы. Надеть предмет можно во вкладке «Сундук».</p>
-      <p>Это фанатская коллекция Zipline. Предметы не влияют на матчи и не имеют денежной стоимости.</p>
+      <p>Стартовый кейс выдаётся один раз и в счётчик патруля не входит. <span id="choice-rule"></span> Дополнительные кейсы приносит патруль. Повторы автоматически усиливают предмет в той же ячейке. Ранги I–VI требуют 1, 2, 4, 8, 16 и 32 копии. Каждый ранг сверх первого даёт +20% от базовой силы. Надеть предмет можно во вкладке «Сундук».</p>
+      <p>Это фанатская коллекция Zipline. Предметы усиливают героя в дуэлях Zipline и не влияют на матчи Deadlock и не имеют денежной стоимости.</p>
     </details>
     <div class="w-label">✦　Альбом　✦</div><div id="w-book"></div>
     <div class="w-tools"><button type="button" id="w-all" aria-controls="w-book" aria-expanded="false" hidden>Посмотреть всё</button></div>
@@ -227,6 +246,15 @@
     <div role="status" id="friend-note"></div><div id="friend-list"></div>
   </section>
   <section class="panel friends-box" id="public-friends" hidden><h2>Друзья Zipline</h2><div id="public-list"></div></section>
+<dialog id="reward-picker" aria-labelledby="choice-title">
+  <header><b id="choice-title">Предмет на выбор</b><button type="button" id="cancel-choice">Отмена</button></header>
+  <form method="dialog" id="choice-filters">
+    <input type="search" placeholder="Название предмета" aria-label="Поиск предметов" id="choice-search">
+    <select id="choice-tier" aria-label="Тир"><option value="">Все тиры</option><option value="0">I</option><option value="1">II</option><option value="2">III</option><option value="3">IV</option></select>
+  </form>
+  <div id="rewards"></div>
+  <footer><span id="choice-info" role="status"></span><button type="button" id="claim-choice" disabled>Забрать</button></footer>
+</dialog>
 </main>
 
 <script type="module" src="profile.js?v=session5"></script>
@@ -412,6 +440,11 @@ function filler(){
 }
 function extras(counts){return counts.reduce((a,v)=>a+Math.max(0,v-1),0)}
 const el=id=>document.getElementById(id);
+const {choiceEvery,storage}=await json('case-rules.json');
+const capacity=storage+12;
+const reserve=Array.from({length:storage},(_,i)=>i<40?i:i+12);
+const choiceDue=()=>used&&(opened+1)%choiceEvery===0;
+el('choice-rule').textContent='Каждый '+choiceEvery+'-й кейс патруля даёт один предмет на выбор вместо случайного.';
 const panel=el('winter'),reel=el('w-reel'),book=el('w-book'),drop=el('w-drop');
 const openButton=el('w-open'),sound=el('w-sound');
 let owner='',state,busy=false,activeSpin=0,frame=0,audio,silent=false,storageOK=true;
@@ -459,8 +492,11 @@ function ribbon(ids){
 function slide(x){reel.style.transform='translate3d('+(-68-136*x)+'px,0,0)'}
 let ready=false,used=false,recheck,earned=0,opened=0;
 function updateButton(){
+  el('case-meter').hidden=!used;
+  el('case-meter').textContent=choiceDue()?'✦ Следующий кейс · любой предмет на выбор':
+    'Кейсы патруля · '+opened%choiceEvery+' / '+choiceEvery+' · каждый '+choiceEvery+'-й на выбор';
   openButton.disabled=busy||!owner||(used?!earned:!ready);
-  openButton.textContent=busy?'Открываем…':used?(earned?'Открыть кейс · '+earned:'Кейсов нет · 0'):ready?'Открыть кейс · 1':'Проверяем кейс…';
+  openButton.textContent=busy?'Открываем…':used?(earned?(choiceDue()?'Выбрать предмет · ':'Открыть кейс · ')+earned:'Кейсов нет · 0'):ready?'Открыть кейс · 1':'Проверяем кейс…';
 }
 window.addEventListener('patrol-state',({detail})=>{
   if(!owner||busy||!used||String(BigInt(detail.id)+76561197960265728n)!==owner)return;
@@ -491,7 +527,7 @@ function prize(row){
   return items.findIndex(b=>b.key===row.item);
 }
 const chest=el('chest'),tab=el('chest-tab'),gear=el('inventory'),grid=el('chest-grid');
-let slots=Array(52).fill(null),picked=null,moving=false,dragSource=null;
+let slots=Array(capacity).fill(null),picked=null,moving=false,dragSource=null;
 function toggleChest(show){
   if(show)panel.open=false;
   chest.hidden=!show;tab.setAttribute('aria-pressed',String(show));
@@ -526,30 +562,33 @@ function showPower(){
   }
   return result;
 }
-function cells(start,total,result){
+function cells(start,total,result,indices){
   return Array.from({length:total},(_,i)=>{
-    const slot=start+i,entry=slots[slot],it=entry?.it;
+    const slot=indices?indices[i]:start+i,entry=slots[slot],it=entry?.it;
     const percent=start&&it?result.details.get(it.key).percent:0;
     const label=(start?'Инвентарь ':'Сундук ')+(i+1)+(it?' · '+it.name+' · '+it.buff+' · '+describePower(it)+(percent?' · Синергия +'+percent+'%':''):'');
     return `<button type="button" class="gear-slot" data-slot="${slot}" aria-label="${label}" title="${label}" aria-pressed="${picked===slot}" draggable="${!!owner&&!!it&&!moving}" ${!owner||moving?'disabled':''}>${it?art(entry.id)+badge(it):'·'}</button>`;
   }).join('');
 }
 function paintGear(message=''){
-  view=slots.slice(40).filter(Boolean).map(e=>e.it);
-  const stored=slots.slice(0,40).filter(Boolean).length;
+  view=slots.slice(40,52).filter(Boolean).map(e=>e.it);
+  const stored=reserve.filter(i=>slots[i]).length;
   const result=showPower();
   gear.innerHTML='<small>Инвентарь</small><section>'+cells(40,12,result)+'</section><footer role="status"></footer>';
-  grid.innerHTML=owner?cells(0,40):'';
+  const visible=reserve.filter(i=>slots[i]);
+  const free=reserve.find(i=>!slots[i]);
+  if(free!==undefined)visible.push(free);
+  grid.innerHTML=owner?cells(0,visible.length,null,visible):'';
   const hint=message||(picked!==null?'Выбери ячейку для переноса или обмена':moving?'Сохраняем…':'');
   gear.querySelector('footer').textContent=hint;
   el('chest-note').textContent=hint||(stored||view.length?'Перетащи предмет или выбери его и нажми на другую ячейку. Занятые ячейки поменяются местами.':'Здесь появится предмет из кейса.');
-  tab.textContent='Сундук · '+stored+'/40';
+  tab.textContent='Сундук · '+stored+'/'+storage;
 }
 function unpack(row){
-  const next=Array(52).fill(null),seen=new Set();
+  const next=Array(capacity).fill(null),seen=new Set();
   if(row)for(const entry of [row,...Object.values(row.extras||{})]){
     const id=prize(entry),slot=entry.slot??0;
-    if(id<0||seen.has(id)||!Number.isInteger(slot)||slot<0||slot>=52||next[slot])throw Error('Invalid inventory');
+    if(id<0||seen.has(id)||!Number.isInteger(slot)||slot<0||slot>=capacity||next[slot])throw Error('Invalid inventory');
     seen.add(id);
     next[slot]={id,claim:entry.claim,it:stack(items[id],entry.copies)};
   }
@@ -563,7 +602,7 @@ function inventory(row=null,label=''){
   paintGear(label);
 }
 async function moveItem(slot,from){
-  if(!owner||owner!==identity()||moving||busy||!slots[from]||!Number.isInteger(slot)||slot<0||slot>=52||slot===from)return;
+  if(!owner||owner!==identity()||moving||busy||!slots[from]||!Number.isInteger(slot)||slot<0||slot>=capacity||slot===from)return;
   const token=activeSpin,user=owner,old=slots.slice(),claim=slots[from].claim;
   [slots[from],slots[slot]]=[slots[slot],slots[from]];
   picked=null;moving=true;paintGear();
@@ -597,7 +636,7 @@ for(const area of [grid,gear]){
     picked=picked===slot?null:slot;paintGear();
     if(picked!==null){
       toggleChest(true);
-      (slot<40?gear:chest).scrollIntoView({block:'nearest'});
+      (slot>=40&&slot<52?chest:gear).scrollIntoView({block:'nearest'});
     }
   });
   area.addEventListener('dragstart',e=>{
@@ -623,6 +662,7 @@ async function publicInventory(token){
   }catch{if(token===activeSpin){inventory(null,'Инвентарь недоступен');view=null;showPower()}}
 }
 function receive(row){
+  if(chooser.open&&choiceSerial!==row.patrol?.opened)chooser.close();
   earned=row.patrol?.cases||0;opened=row.patrol?.opened||0;
   const id=prize(row.patrol?.prize?{...row,item:row.patrol.prize}:row);
   if(id<0)throw Error();
@@ -728,7 +768,42 @@ sound.onclick=()=>{
   try{localStorage.setItem('zl-reward-mute',silent?'1':'0')}catch{}
   unlock();chime(840,.14,.05);
 };
-async function spin(){
+const chooser=el('reward-picker'),claimChoice=el('claim-choice'),info=el('choice-info');
+let selectedReward=null,choiceSerial;
+function filterRewards(){
+  const q=el('choice-search').value.trim().toLowerCase(),tier=el('choice-tier').value;
+  const list=el('rewards');
+  selectedReward=null;
+  claimChoice.disabled=true;
+  info.textContent='Выбери один предмет. Спишется один кейс.';
+  list.innerHTML=items.map((b,i)=>{
+    if(!b.name.toLowerCase().includes(q)||(tier!==''&&b.tier!==Number(tier)))return '';
+    const n=state.counts[i],it=stack(b,n);
+    return `<button type="button" data-choice="${i}" style="--tone:${b.tone}" aria-pressed="false">${art(i)}${b.name}<small>${b.level}</small><small>${n?(it.next?'Ранг '+it.rank+' · '+n+'/'+it.next:'VI · максимум'):'Новый предмет'}</small></button>`;
+  }).join('')||'Ничего не найдено';
+  list.scrollTop=0;
+}
+el('choice-filters').onsubmit=e=>e.preventDefault();
+el('choice-search').oninput=el('choice-tier').onchange=filterRewards;
+el('cancel-choice').onclick=()=>chooser.close();
+el('rewards').onclick=e=>{
+  const button=e.target.closest('[data-choice]');
+  if(!button)return;
+  el('rewards').querySelector('[aria-pressed=true]')?.setAttribute('aria-pressed','false');
+  button.setAttribute('aria-pressed','true');
+  const i=Number(button.dataset.choice),b=items[i],n=state.counts[i];
+  selectedReward=b.key;
+  const next=stack(b,n+1);
+  info.textContent=b.name+' · '+(n>=32?'Максимальный ранг. Копия не усилит предмет.':
+    (n?'Копий '+n+' → '+(n+1):'Новый предмет')+' · Ранг '+next.rank+' · Сила '+fmt(next.power));
+  claimChoice.disabled=false;
+};
+claimChoice.onclick=()=>{
+  chooser.close();
+  if(selectedReward&&choiceSerial===opened&&choiceDue())spin(selectedReward);
+};
+async function spin(choice=null){
+  if(choiceDue()!==!!choice)return;
   if(!owner||owner!==identity()||(used?!earned:!ready)||busy||panel.hidden)return;
   const user=owner,token=++activeSpin;
   busy=true;unlock();display();drop.textContent='Подтверждаем открытие…';
@@ -741,12 +816,9 @@ async function spin(){
     if(token!==activeSpin)return;
     if(extra){
       if(!existing?.patrol?.cases||existing.patrol.opened!==serial){busy=false;receive(existing);return}
-      if(slots.slice(0,40).every(Boolean)){
-        busy=false;display();drop.textContent='Сундук заполнен. Освободи ячейку, чтобы открыть кейс.';return;
-      }
     }else if(existing){busy=false;receive(existing);return}
     claim=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
-    const body=JSON.stringify(new URLSearchParams(extra?{state:secret,patrol:"open",serial}:{state:secret,starter:claim}).toString());
+    const body=JSON.stringify(new URLSearchParams(extra?{state:secret,patrol:"open",serial,...(choice?{choice}:{})}:{state:secret,starter:claim}).toString());
     const res=await fetch(db+'/steamLogin/inbox/'+claim[0]+'.json',{method:'PUT',body,signal:AbortSignal.timeout(9000)});
     if(!res.ok)throw Error();
     for(let i=0;i<15&&!row;i++){
@@ -774,7 +846,7 @@ async function spin(){
   ids[33]=id;ribbon(ids);slide(3);
   drop.textContent='Барабан вращается…';drop.style.color='';
   panel.classList.add('w-spinning');
-  const start=performance.now(),duration=matchMedia('(prefers-reduced-motion: reduce)').matches?0:3650;
+  const start=performance.now(),duration=choice||matchMedia('(prefers-reduced-motion: reduce)').matches?0:3650;
   let previous=3;
   function step(now){
     if(token!==activeSpin)return;
@@ -799,6 +871,13 @@ async function spin(){
 }
 openButton.onclick=()=>{
   if(!owner){el('signin').click();return}
+  if(choiceDue()){
+    choiceSerial=opened;
+    el('choice-search').value=el('choice-tier').value='';
+    filterRewards();
+    chooser.showModal();
+    return;
+  }
   spin();
 };
 const watcher=new MutationObserver(sync);

@@ -35,7 +35,28 @@ class Patrol(unittest.TestCase):
         self.step('tick',12000,draw=lambda n:0)
         for i in range(1,40):
             self.row=grant_item(self.row,str(i),str(i),100)
-        self.assertEqual(self.step('open',13000)['cases'],1)
+        self.assertEqual(self.step('open',13000)['cases'],0)
+        self.assertEqual(self.row['extras']['b']['slot'],52)
+
+    def test_choice(self):
+        from backend.steam_login import CASE_TIERS
+        self.step('start',0)
+        self.row['patrol'].update(opened=8,cases=3)
+        key=CASE_TIERS[3][-1]
+        def choose(serial,key=key):
+            return advance(self.row,'open',serial,10,lambda:self.fail('unexpected roll'),
+                           choice=key,catalog=CASE_TIERS)
+        self.assertEqual(choose(8),self.row)
+        self.step('open',1,8)
+        for invalid in (None,'not_real'):
+            self.assertEqual(choose(9,invalid),self.row)
+        self.row=choose(9)
+        self.assertEqual(self.row['patrol']['prize'],key)
+        self.assertEqual(self.row['patrol']['cases'],1)
+        self.assertEqual(choose(9),self.row)
+        self.assertEqual(choose(10),self.row)
+        self.row['patrol']['opened']=19
+        self.assertEqual(choose(19)['extras'][key]['copies'],2)
 
     def test_bonus_rolls(self):
         for record,expected in [(0,450),(5,325),(10,200),(100,200)]:
@@ -245,3 +266,29 @@ class Loot(unittest.TestCase):
         self.assertEqual((s['souls'],s['cases']),(499,2))
         pay(s,10000,lambda n:1)
         self.assertEqual((s['souls'],s['cases']),(0,3))
+
+class CaseRequest(unittest.IsolatedAsyncioTestCase):
+    async def test_complete_catalog(self):
+        from backend.steam_login import CASE_TIERS
+        from backend.patrol import receive
+        from backend.reward_stack import stacks, move_stack
+        from unittest.mock import AsyncMock
+        site=AsyncMock()
+        site.get.return_value=dict(steam='76561197960265729',expires=10**15)
+        keys=[key for tier in CASE_TIERS for key in tier]
+        row=grant_item(None,keys[0],'0'*32,100)
+        row['patrol']=dict(opened=9,cases=1,progress=0)
+        async def update(site,client,user,change):
+            self.assertEqual(user,1)
+            row.update(change(row))
+        for index,key in enumerate(keys[1:],1):
+            serial=index*10-1
+            row['patrol'].update(opened=serial,cases=1)
+            query='state='+'a'*64+f'&patrol=open&serial={serial}&choice={key}'
+            await receive(site,None,query,update,None,CASE_TIERS)
+            self.assertEqual(row['patrol']['prize'],key)
+        entries=stacks(row)
+        self.assertEqual(len(set(x.get('slot',0) for x in entries)),len(keys))
+        self.assertFalse(any(40<=x.get('slot',0)<52 for x in entries))
+        moved=move_stack(row,entries[-1]['claim'],40)
+        self.assertEqual(moved['extras'][keys[-1]]['slot'],40)

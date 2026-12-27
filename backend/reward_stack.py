@@ -1,6 +1,19 @@
 """Build one server-owned stack from distinct, already authorized grants."""
 
 
+import json
+from pathlib import Path
+
+RULES = json.loads((Path(__file__).resolve().parents[1] / 'frontend/case-rules.json').read_text())
+# Keep existing equipment addresses even as storage grows.
+SLOT_LIMIT = RULES['storage'] + 12
+STORAGE = (*range(40), *range(52, SLOT_LIMIT))
+
+
+def choice_due(opened):
+    return (opened + 1) % RULES['choiceEvery'] == 0
+
+
 def grant_copy(previous, item, grant_id, now):
     if not previous:
         return {"item": item, "claim": grant_id, "at": now, "copies": 1}
@@ -30,7 +43,7 @@ def grant_item(row, item, grant_id, now):
         extras[item] = grant_copy(extras[item], item, grant_id, now)
     else:
         taken = {x.get("slot", 0) for x in existing}
-        slot = next((i for i in range(40) if i not in taken), None)
+        slot = next((i for i in STORAGE if i not in taken), None)
         if slot is None:
             raise ValueError("Chest full")
         extras[item] = dict(grant_copy(None, item, grant_id, now), slot=slot)
@@ -40,7 +53,7 @@ def grant_item(row, item, grant_id, now):
 def move_stack(row, claim, slot):
     """Move or swap complete stacks in one write."""
     from copy import deepcopy
-    if not row or not 0 <= slot < 52:
+    if not row or not 0 <= slot < SLOT_LIMIT:
         return row
     updated = deepcopy(row)
     entries = stacks(updated)

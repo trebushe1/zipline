@@ -3,7 +3,7 @@ import hashlib
 import re
 import secrets
 import time
-from .reward_stack import grant_item
+from .reward_stack import grant_item, choice_due
 
 PRICE = 500
 LEASE = 45000
@@ -210,14 +210,21 @@ def manage(s, action, serial):
     return True
 
 
-def advance(row, action, serial, now, roll, draw=secrets.randbelow):
+def advance(row, action, serial, now, roll, draw=secrets.randbelow, *, choice=None, catalog=()):
     if not row:
         return row
     state = dict(row.get('patrol', {}))
     if action == 'open':
         if serial != state.get('opened', 0) or not state.get('cases', 0):
             return row
-        item = roll()
+        if choice_due(serial):
+            if not choice or not any(choice in tier for tier in catalog):
+                return row
+            item = choice
+        elif choice is not None:
+            return row
+        else:
+            item = roll()
         try:
             row = grant_item(row, item, secrets.token_hex(16), now)
         except ValueError:
@@ -255,9 +262,9 @@ def advance(row, action, serial, now, roll, draw=secrets.randbelow):
     return dict(row, patrol=state)
 
 
-async def receive(site, client, query, update, roll):
-    m = re.fullmatch(r'state=([a-f0-9]{64})&patrol=(start|tick|stop|open|equip|speed|slayer|luck|safe|risk|reset|auto|manual|salvage|salvageall)&serial=([0-9]{1,12}(?:[.][0-9]{1,12}){0,11})',query)
-    if not m or (m[2]!="salvageall" and "." in m[3]):
+async def receive(site, client, query, update, roll, catalog=()):
+    m = re.fullmatch(r'state=([a-f0-9]{64})&patrol=(start|tick|stop|open|equip|speed|slayer|luck|safe|risk|reset|auto|manual|salvage|salvageall)&serial=([0-9]{1,12}(?:[.][0-9]{1,12}){0,11})(?:&choice=([a-z0-9_]{1,100}))?',query)
+    if not m or (m[4] and m[2]!='open') or (m[2]!="salvageall" and "." in m[3]):
         return
     key = hashlib.sha256(m[1].encode()).hexdigest()
     session = await site.get(client, 'steamLogin/verified/'+key)
@@ -267,4 +274,4 @@ async def receive(site, client, query, update, roll):
     if not 0 < account < 2**32:
         return
     await update(site, client, account, lambda row: advance(
-        row, m[2], m[3] if m[2]=="salvageall" else int(m[3]), int(time.time()*1000), roll))
+        row, m[2], m[3] if m[2]=="salvageall" else int(m[3]), int(time.time()*1000), roll, choice=m[4], catalog=catalog))

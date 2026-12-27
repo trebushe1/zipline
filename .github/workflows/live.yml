@@ -11,6 +11,8 @@ on:
       - backend/esports.py
       - backend/broadcasts.py
       - backend/patrol.py
+      - backend/reward_stack.py
+      - frontend/case-rules.json
       - backend/live.py
       - backend/config.py
       - .github/workflows/live.yml
