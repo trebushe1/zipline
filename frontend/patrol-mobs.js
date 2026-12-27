@@ -115,7 +115,7 @@ const roster=[
 ...111111111...`]
 ].map(([name,colors,body])=>({name,colors:['',...colors.split(' ').map(c=>'#'+c)],rows:body.trim().split('\n')}));
 export function monster(n,seed=0){
-  const boss=(n+1)%20===0,gold=!boss&&(n+1+seed)%47===0;
+  const boss=(n+1)%10===0,gold=!boss&&(n+1+seed)%47===0;
   const type=boss?6:n%6;
   return {...roster[type],type,boss,gold};
 }

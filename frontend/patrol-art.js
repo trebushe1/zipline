@@ -1,6 +1,6 @@
 import {landscape,puppet,roster,sprite} from './arena.js?v=9';
 import {paintPose} from './duel-frames.js?v=2';
-import {monster,drawMob} from './patrol-mobs.js?v=1';
+import {monster,drawMob} from './patrol-mobs.js?v=2';
 export async function scene(canvas,id,chosen){
   const list=await roster;
   const hero=list.find(h=>h.id===chosen)||list[id%list.length];
@@ -10,13 +10,13 @@ export async function scene(canvas,id,chosen){
   const maps=[0,1,2].map(landscape),reduce=matchMedia('(prefers-reduced-motion: reduce)');
   const box=(x,y,w,h,color)=>{ctx.fillStyle=color;ctx.fillRect(Math.round(x),Math.round(y),w,h)};
   function street(n,d){
-    const map=Math.floor(n/20)%3;
+    const map=Math.floor(n/10)%3;
     const bg=(index,alpha)=>{
       ctx.globalAlpha=alpha;
       const offset=Math.floor(d*.38)%384;
       for(const x of [-offset,384-offset])ctx.drawImage(maps[index],x,-49);
     };
-    if(n&&n%20===0&&d-n*300<150){
+    if(n&&n%10===0&&d-n*300<150){
       bg((map+2)%3,1);bg(map,(d-n*300)/150);
     }else bg(map,1);
     ctx.globalAlpha=1;
@@ -55,7 +55,7 @@ export async function scene(canvas,id,chosen){
   return {name:hero.name,draw(state,f){
     const still=reduce.matches;
     const carry=still?0:Math.min(1,Math.floor(f));
-    const n=(state.kills||0)+carry;
+    const n=(state.rooms||0)+carry;
     const time=still?4:Math.min(12*(f-carry),carry?9:12);
     if(n!==previous||this.seed!==state.seed){this.seed=state.seed;previous=n;this.mob=monster(n,state.seed)}
     const mob=this.mob,{boss,gold}=mob;
@@ -84,7 +84,7 @@ export async function scene(canvas,id,chosen){
       const k=(time-4-7*(1-.48/strikes))/(1+7*.48/strikes);
       ctx.globalAlpha=Math.min(1,(1-k)*4);
       for(let j=0;j<7;j++)box(235-99*k+Math.sin(j*7)*17,89-45*Math.sin(k*Math.PI)+j*3,3,4,'#ffe78e');
-      ctx.fillStyle='#ffeca9';ctx.font='bold 14px monospace';ctx.fillText('+'+(gold?6:boss?4:1),226,57-20*k);
+      ctx.fillStyle='#ffeca9';ctx.font='bold 14px monospace';ctx.fillText(boss?'Этаж пройден':gold?'Трофей':'Победа',190,57-20*k);
       ctx.globalAlpha=1;
     }
     if(pulse>.7)for(let j=0;j<9;j++)box(mx-20+Math.cos(j*2.4)*16,91+Math.sin(j*2.4)*14,4,3,'#fffada');

@@ -11,3 +11,13 @@
 #patrol summary{cursor:pointer;margin-top:10px;color:#cebf9e}
 #patrol small{font:13px/1.4 system-ui;color:#d4decf}
 #patrol [hidden]{display:none}
+#patrol #pat-room{color:#ffdc95;margin-top:3px}
+#patrol #pat-bonus{margin:8px 0}
+#patrol [data-action]{font-size:12px;padding:7px;margin:3px 4px 2px 0;border:1px solid #526865;border-radius:4px}
+#patrol [aria-pressed=true]{color:#102121;background:#8ce6cb}
+#patrol .quality{font-size:12px;padding:5px 8px;border-left:3px solid;margin:4px 0;background:#ffffff09}
+#patrol .q1{color:#86d3ff}
+#patrol .q2{color:#daa4ff}
+#patrol .q3{color:#ffcc77}
+#patrol details{margin:7px 0}
+#patrol #pat-items small{display:block;margin:7px 0}

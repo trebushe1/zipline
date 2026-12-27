@@ -19,9 +19,49 @@ async function init(){
     <progress max="200" value="0" aria-label="Души до кейса"></progress>
     <small role="status"></small>
     <div class="pat-line"><button id="patrol-run">Начать патруль</button><a href="profile.html#winter">К кейсу ↗</a></div>
-    <details><summary>Как получить кейс</summary><small>Патруль работает и в свёрнутом виде, пока сайт открыт. Враг даёт 1 душу, золотой — 6, каждый 20-й враг — босс за 4 души. Каждые 200 душ автоматически меняются на кейс. Дополнительный шанс кейса за победу — 0,05%, за босса — 0,8%, за золотого — 1%. Надетые вещи сокращают время боя с 12 до 10 секунд.</small></details></section>`;
+    <div id="pat-room" class="pat-line"></div>
+    <div id="pat-bonus"></div>
+    <details id="pat-pack"><summary>Рюкзак патруля</summary><div id="pat-items"></div></details>
+    <details><summary>Как получить кейс</summary><small>Пока сайт открыт, каждые 200 душ дают кейс профиля. Первый темп — 1 душа за 10 секунд. Каждый впервые пройденный этаж до десятого ускоряет накопление до 1 души за 9 секунд. Дополнительно каждые 12 секунд идёт независимый розыгрыш кейса. Среднее ожидание — 90 минут минус 5 минут за каждый этаж рекорда до десятого. Таймера гарантии у бонуса нет. Удача влияет только на вещи патруля.</small></details>
+    <details><summary>Правила районов</summary><small>Каждая десятая комната — босс. Боссы и золотые враги всегда дают вещь, обычные — с шансом 12% + удача. Мощь и скорость ускоряют бой, охота вдвое эффективнее против босса. Надетые вещи профиля тоже ускоряют бой. В рюкзаке остаются 12 самых сильных запасных вещей. После босса автоматически выбираются темп и улица. Их можно поменять до следующего босса. За каждые 5 этажей перерождение даёт +5 к мощи навсегда. Все вещи, души и кейсы сохраняются.</small></details></section>`;
   const get=q=>bar.querySelector(q),run=get('#patrol-run'),fold=get('#patrol-fold'),panel=get('section'),message=get('small');
   let state={},row,art,heroId,pending=false,frame=0,stamp=0,timer;
+  const slots=['Клинок','Броня','Сапоги','Амулет'];
+  const stats=['мощь','охота','скорость','удача'];
+  const rarity=['Обычное','Редкое','Эпическое','Легендарное'];
+  const itemText=i=>slots[Number(i.slot[1])]+' · '+stats[i.stat]+' +'+i.value;
+  const actionButton=(a,id,label,selected=false)=>
+    `<button data-action="${a}" data-id="${id}" aria-pressed="${selected}">${label}</button>`;
+  function inventory(s){
+    const floor=Math.floor((s.rooms||0)/10), gear=s.gear||{};
+    get('#pat-room').textContent='Этаж '+(floor+1)+' · '+((s.rooms||0)%10+1)+'/10 · '+((s.period||12000)/1000).toFixed(1)+' с';
+    const boost=['Темп +15','Босс +45','Удача +10'];
+    const choice=s.choice?`<small>До следующего босса</small>
+      <div>${['speed','slayer','luck'].map((a,i)=>actionButton(a,s.choice,boost[i],s.buff===i)).join('')}</div>
+      <div>${actionButton('safe',s.choice,'Улица',!s.risk)}${actionButton('risk',s.choice,'Подземелье',s.risk)}</div>
+      <small>Подземелье · +15 к сложности и удаче</small>`:'<small>Победи босса, чтобы выбрать усиление и путь.</small>';
+    const bag=s.bag||[];
+    const items=slots.map((name,i)=>{
+      const item=gear['s'+i];
+      return item?`<div class="quality q${item.rarity}">${itemText(item)}</div>`:`<div class="quality">${name} · пусто</div>`;
+    }).join('');
+    const pack=`<small>Рекорд · ${s.record||0} эт. · Бонусный кейс в среднем за ${90-5*Math.min(10,s.record||0)} мин</small><small>Надето · удача +${s.luck||0}% · мощь перерождений +${5*(s.prestige||0)}</small>
+      ${items}<small>Запас · ${bag.length}/12</small>`+bag.map(i=>
+      `<div class="pat-line quality q${i.rarity}"><span>${rarity[i.rarity]}<br>${itemText(i)}</span>${actionButton('equip',i.id,'Надеть')}</div>`).join('')+
+      (floor>=5?actionButton('reset',s.choice,'Перерождение · +'+5*Math.floor(floor/5)+' к мощи'):'<small>Перерождение откроется после 5-го этажа.</small>');
+    for(const [sel,html] of [['#pat-bonus',choice],['#pat-items',pack]]){
+      const target=get(sel);
+      if(target.innerHTML!==html)target.innerHTML=html;
+    }
+    get('#pat-pack summary').textContent='Рюкзак патруля · '+bag.length+'/12';
+  }
+  bar.addEventListener('click',e=>{
+    const button=e.target.closest('[data-action]');
+    if(!button||pending)return;
+    const {action,id}=button.dataset;
+    if(action==='reset'&&!confirm('Вернуться на первый этаж за постоянную прибавку к мощи?'))return;
+    sync(action,Number(id));
+  });
   function paint(){
     if(!art||panel.hidden||document.hidden)return;
     const elapsed=state.active?Math.max(0,performance.now()-stamp):0;
@@ -32,19 +72,20 @@ async function init(){
   }
   async function draw(){
     const s=state;
+    inventory(s);
     get('#patrol-mini').textContent=(s.active?'● '+s.souls+'/200 · ':'')+(s.cases?'Кейсы '+s.cases+' ':'')+(panel.hidden?'＋':'−');
     get('progress').value=s.souls||0;
-    message.textContent=row?(s.drop===s.kills&&s.drop?'Выпал кейс! · ':'')+(s.souls||0)+' / 200 душ · Кейсы: '+(s.cases||0):'Сначала открой бесплатный стартовый кейс в профиле.';
+    message.textContent=row?(s.bonuses&&s.kills-s.drop<=1?'Выпал кейс! · ':'')+(s.souls||0)+' / 200 душ · Кейсы: '+(s.cases||0):'Сначала открой бесплатный стартовый кейс в профиле.';
     run.hidden=!row;run.textContent=s.active?'Остановить':'Начать патруль';
     if(panel.hidden){cancelAnimationFrame(frame);return}
     const chosen=(await read(db+'/live/duels/u'+id+'/hero.json').catch(()=>null));
     if(!art||chosen!==heroId){
-      art=await (await import('./patrol-art.js?v=2')).scene(get('canvas'),id,chosen);
+      art=await (await import('./patrol-art.js?v=3')).scene(get('canvas'),id,chosen);
       heroId=chosen;get('#patrol-hero').textContent=art.name;
     }
     cancelAnimationFrame(frame);paint();
   }
-  async function sync(action){
+  async function sync(action,serial=0){
     if(pending)return;
     clearTimeout(timer);
     if(localStorage.getItem('zipline.steam')!==key||session.expires<=Date.now()){
@@ -53,7 +94,7 @@ async function init(){
     pending=run.disabled=true;
     try{
       if(action){
-        const body=JSON.stringify(new URLSearchParams({state:secret,patrol:action,serial:0}).toString());
+        const body=JSON.stringify(new URLSearchParams({state:secret,patrol:action,serial}).toString());
         const slot=crypto.getRandomValues(new Uint8Array(1))[0].toString(16).slice(-1);
         const res=await fetch(db+'/steamLogin/inbox/'+slot+'.json',{method:'PUT',body,signal:AbortSignal.timeout(8000)});
         if(!res.ok)throw Error();
