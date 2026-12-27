@@ -416,7 +416,7 @@ export function perform(canvas,battle,actors,labels,update,finish){
       const tag=labels[i];
       tag.style.left=(x-dir*dash*18)/W*100+'%';
       tag.style.top=(dead&&(end||delta>=390)?117:(sheet?52:73)-leap-(attacking?dash*19:0))/H*100+'%';
-      tag.querySelector('i').style.width=hp[i]+'%';
+      tag.style.setProperty('--life',hp[i]+'%');
       tag.querySelector('b').textContent=hp[i]+' HP';
     }
     if(hit){

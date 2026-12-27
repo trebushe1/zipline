@@ -37,8 +37,12 @@
 .fighter.champion a:before{content:'★ ';color:#ffda8b}
 .duel-stage{background:#131425;overflow:hidden;border-radius:7px;isolation:isolate}
 .duel-stage canvas{display:block;width:100%;image-rendering:pixelated;aspect-ratio:384/204}
-.hp-tag{position:absolute;transform:translate(-50%,-100%);width:19%;background:#090d18df;text-align:center;padding:3px;border-radius:3px;font:bold clamp(10px,1.8vw,14px) monospace}
-.hp-tag div{height:6px;background:#401e24;margin-top:2px}
-.hp-tag i{display:block;height:100%;background:#7fe9d3;transition:width .14s}
-.hp-tag:last-child i{background:#ff985b}
+.hp-tag{--team:#88e6c6;position:absolute;transform:translate(-50%,-100%);width:19%;text-align:center;filter:drop-shadow(0 1px 1px #100d0b);font:bold clamp(10px,1.8vw,14px)/1.1 monospace;color:#fff4d9}
+.hp-tag:last-child{--team:#ff9968}
+.hp-tag b{display:inline-block;background:#161116;padding:1px 7px;clip-path:polygon(5px 0,calc(100% - 5px) 0,100% 100%,0 100%)}
+.hp-tag div{height:clamp(9px,1.3vw,13px);background:#38252b;border:2px solid #161116;position:relative;transform:skewX(-9deg);box-shadow:0 0 0 1px #fae7ad66}
+.hp-tag div:before,.hp-tag i{position:absolute;inset:0 auto 0 0;content:"";width:var(--life,100%);background:#fff0c5;transition:width .28s ease-out .16s}
+.hp-tag i{background:var(--team);box-shadow:inset 0 1px #fff7,inset 0 -2px #0003;transition:width .08s}
+.hp-tag div:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent 49%,#17121be0 49% 51%,transparent 51%),repeating-linear-gradient(90deg,transparent 0 calc(10% - 1px),#15131999 calc(10% - 1px) 10%)}
+@media(prefers-reduced-motion:reduce){.hp-tag div:before,.hp-tag i{transition:none}}
 .duel-log{font-weight:bold;font-size:clamp(14px,2.4vw,20px)}
