@@ -1,4 +1,4 @@
-import {roster,places,imagePath,sprite,perform} from './arena.js?v=7';
+import {roster,places,imagePath,sprite,perform} from './arena.js?v=8';
 import {matchup,stack,describe} from './power.js?v=3';
 
 const $=id=>document.getElementById(id);

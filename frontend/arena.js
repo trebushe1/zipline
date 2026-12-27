@@ -1,4 +1,4 @@
-import {playImpact,prepareImpacts} from './duel-impact.js?v=2';
+import {playImpact,prepareImpacts} from './duel-impact.js?v=3';
 import {pose,withSheet,paintPose} from './duel-frames.js?v=2';
 // Low-resolution stage. Logical pixels are kept sharp at any viewport width.
 export const places=['Университет','Мастерская','Квартал Ли'];

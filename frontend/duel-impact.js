@@ -1,16 +1,19 @@
-const clips={unicorn:['celestepunch1','celestepunch2','celestepunch3']};
+const clips={shared:["light-impact"],unicorn:['celestepunch1','celestepunch2','celestepunch3']};
 const banks=new Map();
-const impactVolume=0.30;
-let context,output;
+const voiceVolume=0.30,impactVolume=0.055;
+let context,voice,impact;
 
 function unlock(){
   if(!window.AudioContext)return;
   try{
     if(!context){
       context=new AudioContext();
-      output=context.createGain();
-      output.gain.value=impactVolume;
-      output.connect(context.destination);
+      voice=context.createGain();
+      voice.gain.value=voiceVolume;
+      voice.connect(context.destination);
+      impact=context.createGain();
+      impact.gain.value=impactVolume;
+      impact.connect(context.destination);
     }
     if(context.state!=='running')context.resume().catch(()=>{});
   }catch{}
@@ -20,8 +23,7 @@ for(const event of ['pointerdown','keydown','click']){
 }
 
 export function prepareImpacts(actors){
-  for(const actor of actors){
-    const key=actor?.key;
+  for(const key of ['shared',...actors.map(actor=>actor?.key)]){
     if(!clips[key]||banks.has(key))continue;
     unlock();
     if(!context)continue;
@@ -37,11 +39,16 @@ export function prepareImpacts(actors){
   }
 }
 
-export function playImpact(attacker){
-  const bank=banks.get(attacker?.key);
+function play(key,output){
+  const bank=banks.get(key);
   if(!bank?.length||context?.state!=='running'||document.hidden)return;
   const hit=context.createBufferSource();
   hit.buffer=bank[Math.floor(Math.random()*bank.length)];
   hit.connect(output);
   hit.start();
+}
+
+export function playImpact(attacker){
+  play('shared',impact);
+  play(attacker?.key,voice);
 }
