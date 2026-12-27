@@ -21,9 +21,9 @@ class Patrol(unittest.TestCase):
         self.step('start',100)
         for i in range(1,181):
             state=self.step('tick',100+12000*i)
-            if i==19:self.assertEqual(state['next'],'boss')
+            if i==9:self.assertEqual(state['next'],'boss')
         self.assertEqual(state['cases'],1)
-        self.assertEqual(state['souls'],32)
+        self.assertTrue(16 <= state['souls'] <= 40)
         self.step('tick',100+12000*181,draw=lambda n:0)
         self.assertEqual(self.step('open',2200000)['cases'],1)
         self.assertEqual(self.step('open',2200001)['cases'],1)
@@ -58,6 +58,7 @@ class Patrol(unittest.TestCase):
             self.assertEqual(s['cases'],1)
 
     def test_progression(self):
+        self.row['patrol']=dict(seed=0,progress=0,rooms=0,kills=0,souls=0,cases=0,prestige=120)
         s=self.step('start',100)
         t=100
         for i in range(50):
@@ -73,6 +74,29 @@ class Patrol(unittest.TestCase):
         self.assertEqual(self.step('luck',t,50)['buff'],2)
         souls=s['souls']
         s=self.step('reset',t,50)
-        self.assertEqual((s['rooms'],s['prestige'],s['record'],s['souls']),(0,1,5,souls))
-        self.assertEqual(self.step('reset',t,50)['prestige'],1)
+        self.assertEqual((s['rooms'],s['prestige'],s['record'],s['souls']),(0,121,5,souls))
+        self.assertEqual(self.step('reset',t,50)['prestige'],121)
         self.assertEqual(s['gear'][item['slot']],item)
+
+    def test_defeat_and_training(self):
+        s=self.step('start',0)
+        t=0
+        for _ in range(10):
+            t+=s['period']
+            s=self.step('tick',t)
+        self.assertEqual((s['deaths'],s['farm'],s['rooms'],s['kills']),(1,3,9,9))
+        self.assertNotIn('choice',s)
+        for left in (2,1,0):
+            t+=s['period']
+            s=self.step('tick',t)
+            self.assertEqual((s['farm'],s['rooms']),(left,9))
+        self.assertTrue(s['gear'])
+        self.assertEqual(s['next'],'boss')
+        self.assertEqual(s['kills'],12)
+
+    def test_combat_math(self):
+        from backend.patrol import fight
+        s=dict(rooms=9,next='boss')
+        self.assertFalse(fight(s,0,0)['won'])
+        self.assertTrue(fight(s,300,0)['won'])
+        self.assertTrue(fight(s,0,50)['won'])

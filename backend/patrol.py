@@ -33,10 +33,11 @@ def pay(s, elapsed, draw):
 
 def victory(s, draw):
     s['kills'] += 1
-    s['rooms'] += 1
+    if not s.get('farm'):
+        s['rooms'] += 1
     floor = (s['rooms']-1)//10+1
-    kind = enemy(s['rooms'], s['seed'])
-    chance = 100 if kind != 'street' else 12 + s.get('luck',0)
+    kind = 'training' if s.get('farm') else enemy(s['rooms'], s['seed'])
+    chance = 100 if kind not in ('training','street') or s.get('farm')==1 else 12 + s.get('luck',0)
     if draw(100) < chance:
         grade = draw(100)
         rarity = 3 if grade < 2 else 2 if grade < 12 else 1 if grade < 40 else 0
@@ -53,6 +54,41 @@ def victory(s, draw):
         s['risk'] = False
 
 
+def fight(s, power, boost):
+    gear=s.get('gear',{})
+    level=sum(i['value'] for i in gear.values())
+    room=max(1,s['rooms']+(0 if s.get('farm') else 1))
+    boss=s['next']=='boss'
+    hp=100+level//2+gear.get('s1',{}).get('value',0)+power//12
+    attack=24+power//16+level//3+boost//2
+    foe=60+4*room+(18 if boss else 0)
+    damage=19+room//2+(4 if boss else 0)
+    if s.get('risk'):
+        damage+=3
+    if s.get('farm'):
+        # The previous room is a safe training encounter, never another boss reward.
+        foe=min(foe,attack*4)
+        damage=min(damage,max(1,hp//5))
+    turns=min((foe+attack-1)//attack,(hp+damage-1)//damage)
+    return dict(hp=hp,attack=attack,foe=foe,damage=damage,turns=turns,won=turns*attack>=foe)
+
+
+def finish(s,draw):
+    if not s.get('fight',{}).get('won',True):
+        s['deaths']=s.get('deaths',0)+1
+        s['farm']=3
+        return
+    training=s.get('farm',0)
+    victory(s,draw)
+    if training:
+        s['farm']=training-1
+        if s.get('auto',True):
+            for item in list(s.get('bag',[])):
+                old=s.get('gear',{}).get(item['slot'])
+                if not old or item['value']>old['value']:
+                    manage(s,'equip',item['id'])
+
+
 def pace(s, row, tiers):
     power = sum((10,15,22,32)[tiers[x['item']]] * (5+min(5,x.get('copies',1).bit_length()-1))//5
                 for x in stacks(row) if 40 <= x.get('slot',0) < 52 and x['item'] in tiers)
@@ -60,18 +96,23 @@ def pace(s, row, tiers):
     for item in s.get('gear',{}).values():
         stats[item['stat']] += item['value']
     floor = s['rooms']//10
-    s['next'] = enemy(s['rooms']+1, s['seed'])
+    s['next'] = 'training' if s.get('farm') else enemy(s['rooms']+1, s['seed'])
     boss = s['next']=='boss'
     s['luck'] = min(50,stats[3]+(15 if s.get('risk') else 0)+(10 if s.get('buff')==2 else 0))
     boost = (stats[0]+stats[1]*(2 if boss else 1)+stats[2]+s.get('prestige',0)*5)
     boost += (15,45 if boss else 0,0)[s['buff']] if 'buff' in s else 0
+    s['fight']=fight(s,power,boost)
+    if s.get('farm'):
+        return 8000
     base = 12000-min(2000,power*5)
     difficulty = 100 + 4*floor + (35 if boss else 0) + (15 if s.get('risk') else 0)
     return max(5000,min(25000,base*difficulty//(100+boost)))
 
 
 def manage(s, action, serial):
-    if action=='equip':
+    if action in ('manual','auto'):
+        s['auto']=action=='auto'
+    elif action=='equip':
         bag=s.get('bag',[])
         item=next((x for x in bag if x['id']==serial),None)
         if not item:
@@ -92,7 +133,7 @@ def manage(s, action, serial):
         if s['rooms']<50 or serial!=s.get('choice'):
             return False
         s['prestige']=s.get('prestige',0)+s['rooms']//50
-        s.update(rooms=0,progress=0,risk=False)
+        s.update(rooms=0,progress=0,risk=False,farm=0)
         s.pop('choice',None)
         s.pop('buff',None)
     return True
@@ -129,7 +170,7 @@ def advance(row, action, serial, now, tiers, roll, draw=secrets.randbelow):
             state['progress'] += step
             if state['progress'] >= period:
                 state['progress'] = 0
-                victory(state, draw)
+                finish(state, draw)
                 period = pace(state,row,tiers)
         if not manage(state,action,serial):
             return row
@@ -141,7 +182,7 @@ def advance(row, action, serial, now, tiers, roll, draw=secrets.randbelow):
 
 
 async def receive(site, client, query, update, catalog, roll):
-    m = re.fullmatch(r'state=([a-f0-9]{64})&patrol=(start|tick|stop|open|equip|speed|slayer|luck|safe|risk|reset)&serial=([0-9]{1,12})',query)
+    m = re.fullmatch(r'state=([a-f0-9]{64})&patrol=(start|tick|stop|open|equip|speed|slayer|luck|safe|risk|reset|auto|manual)&serial=([0-9]{1,12})',query)
     if not m:
         return
     key = hashlib.sha256(m[1].encode()).hexdigest()

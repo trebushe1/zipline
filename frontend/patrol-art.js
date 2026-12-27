@@ -55,9 +55,14 @@ export async function scene(canvas,id,chosen){
   return {name:hero.name,draw(state,f){
     const still=reduce.matches;
     const carry=still?0:Math.min(1,Math.floor(f));
-    const n=(state.rooms||0)+carry;
+    const remaining=state.farm||0;
+    const training=carry?(remaining>1||state.fight?.won===false):remaining>0;
+    const n=Math.max(0,(state.rooms||0)+(carry&&!remaining&&!training?1:0)-(training?1:0));
     const time=still?4:Math.min(12*(f-carry),carry?9:12);
-    if(n!==previous||this.seed!==state.seed){this.seed=state.seed;previous=n;this.mob=monster(n,state.seed)}
+    if(n!==previous||this.seed!==state.seed||training!==this.training){
+      this.seed=state.seed;previous=n;this.training=training;
+      this.mob=training?monster(n%6,0):monster(n,state.seed);
+    }
     const mob=this.mob,{boss,gold}=mob;
     const clock=still?0:12*(f-carry);
     const path=Math.min(time,4)+Math.max(0,time-11);
@@ -65,29 +70,46 @@ export async function scene(canvas,id,chosen){
     street(n,distance);
     const phase=distance*Math.PI/30;
     const moving=still?0:Math.min(1,Math.max(0,4-time,time-11)*3);
-    const strikes=boss?5:3,beat=Math.max(0,(time-4)/7*strikes);
-    const step=beat%1,attack=beat>0&&beat<strikes;
-    const pulse=attack?Math.max(0,1-Math.abs(step-.52)*4):0;
-    const hits=Math.min(strikes,Math.floor(beat+.48));
-    const x=136+Math.round(54*pulse);
-    const mx=Math.round(235+60*(4-path)+pulse*6);
+    const fight=(!carry&&state.fight)||{turns:3,hp:100,attack:30,foe:90,damage:20,won:true};
+    const strikes=fight.turns,total=2*strikes-(fight.won?1:0);
+    const beat=Math.max(0,(time-4)/6.7*total),counter=Math.floor(beat)%2===1;
+    const step=beat%1,attack=beat>0&&beat<total;
+    const pulse=attack&&!counter?Math.max(0,1-Math.abs(step-.52)*4):0;
+    const recoil=attack&&counter?Math.max(0,1-Math.abs(step-.52)*3):0;
+    const blows=Math.min(total,Math.floor(beat+.48));
+    const hits=Math.ceil(blows/2);
+    const hp=Math.max(0,fight.hp-Math.floor(blows/2)*fight.damage);
+    const foeHP=Math.max(0,fight.foe-hits*fight.attack);
+    const fallen=hp===0;
+    const end=4+6.7*(1-.48/total);
+    const x=136+Math.round(54*pulse-6*recoil);
+    const mx=Math.round(235+60*(4-path)+pulse*6-recoil*68);
     box(x-21,123,42,3,'#09091699');
+    box(x-28,19,56,7,'#10131c');box(x-27,20,Math.ceil(54*hp/fight.hp),5,'#7ae2c1');
+    ctx.fillStyle='#fffae5';ctx.font='bold 11px monospace';ctx.fillText(hp+' HP',x-20,15);
     ctx.save();ctx.translate(x,122-Math.round(Math.abs(Math.sin(phase))*3*moving));ctx.scale(.72,.72);
-    if(actor.sheet&&moving&&hero.name!=='Baba')walk(phase,moving);
+    if(actor.sheet&&fallen)paintPose(ctx,actor.sheet,12+Math.min(3,Math.floor((time-end)*4)));
+    else if(actor.sheet&&counter&&attack)paintPose(ctx,actor.sheet,8+Math.min(3,Math.floor(step*4)));
+    else if(actor.sheet&&moving&&hero.name!=='Baba')walk(phase,moving);
     else if(actor.sheet)paintPose(ctx,actor.sheet,attack?4+Math.min(3,Math.floor(step*4)):Math.floor(clock*6)%4);
-    else puppet(ctx,actor,clock*1000,pulse,0,false,false);
+    else puppet(ctx,actor,clock*1000,pulse,recoil,fallen,false);
     ctx.restore();
-    if(hits<strikes){
+    if(foeHP>0){
       const y=drawMob(box,mob,mx,clock,pulse>.85);
-      box(mx-24,y-10,48,6,'#110e18');box(mx-23,y-9,Math.ceil(46*(1-hits/strikes)),4,gold?'#ffcb49':'#ff7167');
+      box(mx-24,y-10,48,6,'#110e18');box(mx-23,y-9,Math.ceil(46*foeHP/fight.foe),4,gold?'#ffcb49':'#ff7167');
     }else{
-      const k=(time-4-7*(1-.48/strikes))/(1+7*.48/strikes);
+      const k=(time-end)/(12-end);
       ctx.globalAlpha=Math.min(1,(1-k)*4);
       for(let j=0;j<7;j++)box(235-99*k+Math.sin(j*7)*17,89-45*Math.sin(k*Math.PI)+j*3,3,4,'#ffe78e');
       ctx.fillStyle='#ffeca9';ctx.font='bold 14px monospace';ctx.fillText(boss?'Этаж пройден':gold?'Трофей':'Победа',190,57-20*k);
       ctx.globalAlpha=1;
     }
+    if(fallen){
+      box(65,36,255,24,'#17101df0');
+      ctx.fillStyle='#ffbba4';ctx.font='bold 13px monospace';
+      ctx.fillText('Поражение · возврат за добычей',78,52);
+    }
     if(pulse>.7)for(let j=0;j<9;j++)box(mx-20+Math.cos(j*2.4)*16,91+Math.sin(j*2.4)*14,4,3,'#fffada');
-    return (gold?'Золотой · ':'')+mob.name+' №'+(n+1);
+    return (training?'Тренировка · ':'')+(gold?'Золотой · ':'')+mob.name+' №'+(n+1);
   }};
 }
