@@ -1,0 +1,28 @@
+name: Winter foliage masks
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: pip install -q pillow httpx
+      - uses: actions/cache@v4
+        with:
+          path: /tmp/zipline/tools
+          key: steam-tools-v1
+      - name: Export static models
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MEDIA_TOOLS_DIR: /tmp/zipline/tools
+          STEAM_USERNAME: ${{ secrets.STEAM_USERNAME }}
+          STEAM_PASSWORD: ${{ secrets.STEAM_PASSWORD }}
+        run: |
+          python -u -m backend.winter_masks
+          cd /tmp/masks
+          zip -qr ../Masks.zip .
+          gh release create "masks-${GITHUB_RUN_ID}" --draft --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Foliage masks" --notes "Materials for the winter still" ../Masks.zip
