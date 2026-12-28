@@ -10,12 +10,12 @@ def main():
     version=tracker.latest_manifest(sfd)
     work=Path(tempfile.mkdtemp())
     files=media.SteamFiles(sfd,work,[version])
-    files.get({f'panorama/images/ranked/badges/rank{i}/badge_lg_psd.vtex_c' for i in range(1,12)})
+    files.get({f'panorama/images/ranked/badges/rank{i:02d}_lg_psd.vtex_c' for i in range(1,12)})
     output=Path('/tmp/masks')
     output.mkdir()
     for src in files.root(version).rglob('*.vtex_c'):
-        dest=output/src.parent.name;dest.mkdir(exist_ok=True)
-        subprocess.run([vrf,'-i',str(src),'-o',str(dest/(src.parent.name+'.png')),'-d'],capture_output=True)
+        dest=output/src.stem;dest.mkdir(exist_ok=True)
+        subprocess.run([vrf,'-i',str(src),'-o',str(dest/(src.stem+'.png')),'-d'],capture_output=True)
     for pic in output.rglob('*.png'):
         im=Image.open(pic)
         print(pic.name,im.mode,im.getextrema())
