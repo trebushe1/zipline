@@ -1,0 +1,30 @@
+name: Winter Hideout still scene
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: pip install -q pillow httpx
+      - uses: actions/cache@v4
+        with:
+          path: /tmp/zipline/tools
+          key: steam-tools-v1
+      - name: Export static models
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MEDIA_TOOLS_DIR: /tmp/zipline/tools
+          STEAM_USERNAME: ${{ secrets.STEAM_USERNAME }}
+          STEAM_PASSWORD: ${{ secrets.STEAM_PASSWORD }}
+        run: python -u -m backend.hideout
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: winter-scene
+          path: /tmp/still-scene
+          retention-days: 1
