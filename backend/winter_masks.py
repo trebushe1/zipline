@@ -1,8 +1,7 @@
-"""Preserve original mask channels separately from glTF's adapted materials."""
+"""Static props for the holiday hideout study."""
 from pathlib import Path
 import tempfile,subprocess
 from . import media,tracker,heroes
-from PIL import Image
 
 def main():
     sfd,_=media.tool_paths()
@@ -10,14 +9,22 @@ def main():
     version=tracker.latest_manifest(sfd)
     work=Path(tempfile.mkdtemp())
     files=media.SteamFiles(sfd,work,[version])
-    files.get({f'panorama/images/ranked/badges/rank{i:02d}_lg_psd.vtex_c' for i in range(1,12)})
+    files.get(set(),{'game/citadel/gameinfo.gi'})
+    models=['models/'+x+'.vmdl_c' for x in ('npc/patron_amber/patron_amber','npc/patron_amber/patron_amber_particle_antlers','particle/soul_gem','props_gameplay/powerup_idol/powerup_souls','props_gameplay/powerup_idol/powerup_stopwatch','props_gameplay/powerup_tomes/powerup_damage_tome','props_gameplay/powerup_tomes/powerup_health_tome','props_gameplay/powerup_tomes/powerup_spirit_tome')]
+    files.fetch_with_dependencies(set(models)|{'materials/models/particle/soul_orb_selfillum_png_adf32903.vtex_c','models/npc/patron_amber/material/amber_effigy_emissive_psd_efc15fa9.vtex_c'})
+    root=media.game_root(files,version,(files.root(version).parent/'gameinfo.gi').read_text(),work)
     output=Path('/tmp/masks')
     output.mkdir()
-    for src in files.root(version).rglob('*.vtex_c'):
-        dest=output/src.stem;dest.mkdir(exist_ok=True)
-        subprocess.run([vrf,'-i',str(src),'-o',str(dest/(src.stem+'.png')),'-d'],capture_output=True)
-    for pic in output.rglob('*.png'):
-        im=Image.open(pic)
-        print(pic.name,im.mode,im.getextrema())
-if __name__=='__main__':
-    main()
+    for i,src in enumerate(models):
+        folder=work/f'model{i}'
+        data=media.convert_model(vrf,root,src,folder)
+        if data:
+            (output/(Path(src).stem+'.glb')).write_bytes(data)
+        elif (folder/'model.glb').exists():
+            import shutil
+            shutil.copytree(folder,output/f'raw{i}')
+    for src in root.rglob('*.vtex_c'):
+        if 'amber_effigy_emissive' in src.name or 'soul_orb_selfillum' in src.name:
+            subprocess.run([vrf,'-i',str(src),'-o',str(output/(src.stem+'.png')),'-d'],capture_output=True)
+    print(list(output.iterdir()))
+if __name__=='__main__':main()
