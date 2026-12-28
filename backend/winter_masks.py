@@ -14,7 +14,8 @@ def main():
     output=Path('/tmp/masks')
     output.mkdir()
     for src in files.root(version).rglob('*.vtex_c'):
-        subprocess.run([vrf,'-i',str(src),'-o',str(output/(src.parent.name+'.png')),'-d'],capture_output=True)
+        dest=output/src.parent.name;dest.mkdir(exist_ok=True)
+        subprocess.run([vrf,'-i',str(src),'-o',str(dest/(src.parent.name+'.png')),'-d'],capture_output=True)
     for pic in output.rglob('*.png'):
         im=Image.open(pic)
         print(pic.name,im.mode,im.getextrema())
