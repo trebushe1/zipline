@@ -1,0 +1,30 @@
+name: Prepare winter scene download
+on:
+  workflow_dispatch:
+    inputs:
+      export_run:
+        required: true
+        type: string
+permissions:
+  actions: read
+  contents: write
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.export_run }}
+          name: winter-scene
+          path: scene
+      - run: |
+          cd scene
+          du -sh Map
+          ls -lh Map | head
+          zip -q -r ../Hideout.zip .
+          zip -q ../Tree.zip *winter*.glb *tree*.glb *stringlight*.glb *snowglobe*.glb *fireplace*.glb *rug*.glb
+          cd ..
+          gh release create "winter-${GITHUB_RUN_ID}" --draft --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Winter Hideout static scene" --notes "Static models for Blender" Tree.zip Hideout.zip
+        env:
+          GH_TOKEN: ${{ github.token }}
