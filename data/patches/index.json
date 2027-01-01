@@ -1,7 +1,35 @@
 {
- "updatedAt": 1798233154002,
+ "updatedAt": 1798794494958,
  "source": "https://github.com/SteamDatabase/GameTracking-Deadlock",
  "builds": [
+  {
+   "build": 6968,
+   "sha": "4ae614edd5f416b3c4bbf4440952d0223bfde9cc",
+   "time": 1798794492566,
+   "versionDate": "Dec 30 2026 17:09:16",
+   "size": "update",
+   "weight": 263,
+   "headline": [
+    "Эффекты: текстуры: +1 текстура",
+    "Параметры: 134 значения"
+   ],
+   "newHeroes": [],
+   "counts": {
+    "added": 147,
+    "changed": 1,
+    "removed": 0,
+    "strings": 0,
+    "vdata": 134,
+    "code": 0,
+    "balance": 0
+   },
+   "file": "6968-m73237150.json",
+   "manifest": "293171971873237150",
+   "alert": {
+    "id": 181,
+    "media": false
+   }
+  },
   {
    "build": 6965,
    "sha": "d4547c9307ebd29e7e52c2a0b0fdc97bac3a998f",
@@ -704,36 +732,7 @@
     "id": 137,
     "media": false
    }
-  },
-  {
-   "build": 6889,
-   "sha": "e449c25d6aeedfc9a0be519ddacc978d02b1b0d5",
-   "time": 1796004321733,
-   "versionDate": "Nov 29 2026 17:57:48",
-   "size": "update",
-   "weight": 337,
-   "headline": [
-    "Баланс: 91 изменение — Violet, Holliday, Abrams, Baba",
-    "Герои в разработке: Generic Person — 1 правка",
-    "Тексты игры: 5 строк"
-   ],
-   "newHeroes": [],
-   "counts": {
-    "added": 0,
-    "changed": 10,
-    "removed": 0,
-    "strings": 5,
-    "vdata": 209,
-    "code": 0,
-    "balance": 91
-   },
-   "file": "6889-m94312699.json",
-   "manifest": "4055554307294312699",
-   "alert": {
-    "id": 132,
-    "media": false
-   }
   }
  ],
- "notifiedUpTo": 1798233151102
+ "notifiedUpTo": 1798794492566
 }
